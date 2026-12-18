@@ -1,0 +1,132 @@
+{
+  "name": "@atomicunit/sdk",
+  "version": "0.9.9",
+  "description": "AI and software observation for Node.js apps: what your AI and paid services do, who it is for and what it costs.",
+  "license": "MIT",
+  "homepage": "https://www.atomicunit.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AtomicUnit-LLC/sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AtomicUnit-LLC/sdk/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    },
+    "./usage": {
+      "types": "./dist/usage.d.ts",
+      "default": "./dist/usage.js"
+    },
+    "./services.json": "./guide/services.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "guide",
+    "validate-integration.mjs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp guide/scripts/validate-integration.mjs validate-integration.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "bench": "node test/bench.mjs",
+    "release:check": "node release-check.mjs",
+    "prepublishOnly": "npm run build && npm test && npm run release:check",
+    "services:build": "node scripts/build-services.mjs"
+  },
+  "devDependencies": {
+    "@ai-sdk/amazon-bedrock": "5.0.163",
+    "@ai-sdk/anthropic": "4.0.121",
+    "@ai-sdk/azure": "4.0.144",
+    "@ai-sdk/gateway": "4.0.169",
+    "@ai-sdk/google": "4.0.141",
+    "@ai-sdk/mistral": "4.0.100",
+    "@ai-sdk/openai": "4.0.136",
+    "@ai-sdk/xai": "5.0.64",
+    "@anthropic-ai/sdk": "1.21.0",
+    "@aws-sdk/client-bedrock-runtime": "3.1191.0",
+    "@aws-sdk/client-polly": "3.1191.0",
+    "@aws-sdk/client-ses": "3.1191.0",
+    "@aws-sdk/client-sesv2": "3.1191.0",
+    "@aws-sdk/client-textract": "3.1191.0",
+    "@cartesia/cartesia-js": "6.3.0",
+    "@cerebras/cerebras_cloud_sdk": "1.92.0",
+    "@deepgram/sdk": "5.23.0",
+    "@elevenlabs/elevenlabs-js": "2.83.0",
+    "@getbrevo/brevo": "6.3.0",
+    "@google/genai": "3.10.0",
+    "@googlemaps/google-maps-services-js": "3.4.2",
+    "@mendable/firecrawl-js": "4.60.1",
+    "@mistralai/mistralai": "4.2.0",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@openrouter/sdk": "1.5.245",
+    "@perplexity-ai/perplexity_ai": "0.46.1",
+    "@pinecone-database/pinecone": "10.0.0",
+    "@sendgrid/mail": "8.1.6",
+    "@smithy/node-http-handler": "4.14.2",
+    "@tavily/core": "1.1.0",
+    "@turbopuffer/turbopuffer": "2.15.0",
+    "@types/node": "22.20.8",
+    "ai": "7.1.7",
+    "ai-5": "npm:ai@5.0.300",
+    "ai-6": "npm:ai@6.0.348",
+    "ai-sdk-anthropic-2": "npm:@ai-sdk/anthropic@2.0.117",
+    "ai-sdk-anthropic-3": "npm:@ai-sdk/anthropic@3.0.148",
+    "ai-sdk-google-2": "npm:@ai-sdk/google@2.0.115",
+    "ai-sdk-google-3": "npm:@ai-sdk/google@3.0.155",
+    "ai-sdk-openai-2": "npm:@ai-sdk/openai@2.0.146",
+    "ai-sdk-openai-3": "npm:@ai-sdk/openai@3.0.149",
+    "anthropic-sdk-0-100": "npm:@anthropic-ai/sdk@0.100.0",
+    "anthropic-sdk-1-16": "npm:@anthropic-ai/sdk@1.16.0",
+    "apify-client": "3.0.0",
+    "assemblyai": "4.44.1",
+    "axios": "1.22.0",
+    "cohere-ai": "8.3.1",
+    "deepl-node": "2.1.0",
+    "exa-js": "2.30.0",
+    "groq-sdk": "1.6.0",
+    "linkup-sdk": "3.8.0",
+    "mailersend": "3.9.0",
+    "mailgun.js": "14.1.2",
+    "openai": "7.74.0",
+    "openai-5": "npm:openai@5.23.2",
+    "openai-6": "npm:openai@6.49.0",
+    "parallel-web": "1.8.0",
+    "postmark": "5.1.1",
+    "replicate": "1.4.0",
+    "resend": "6.45.0",
+    "scrapingbee": "2.0.0",
+    "telnyx": "7.35.0",
+    "together-ai": "1.4.0",
+    "twilio": "6.4.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "voyageai": "0.6.1",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "zod": "$zod",
+    "undici@^5.29.0": "^7.30.5",
+    "decode-uri-component": "^0.5.1"
+  }
+}

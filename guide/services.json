@@ -1,0 +1,739 @@
+{
+  "list_version": 6,
+  "checked_on": "2026-12-16",
+  "about": "Paid services AtomicUnit knows, with the id, method and usage names to record each one under. `record`: adapter (the SDK measures it), usage (recordUsage), cost (recordCost), revenue (payments: nothing to record), fixed (nothing in code: the owner enters the bill under Fixed costs). `wrap`: the SDK measures it if the official client is wrapped with wrap(as, client); `record` is then only for calls it doesn't measure, or without that client. No prices here: list prices are in AtomicUnit, and anything else is priced once by the owner. In `wrap`, `calls` are measured, `gaps` appear in AtomicUnit as not measured, and `unseen` don't appear at all: record those by hand if the app uses them. `wrap.package` is `openai` where the service has no client of its own and is called with OpenAI's. A service that isn't listed can still be recorded: pick a short lowercase id and say so in atomicunit.json.",
+  "services": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "category": "AI models",
+      "packages": ["@anthropic-ai/sdk", "@anthropic-ai/bedrock-sdk", "@anthropic-ai/vertex-sdk"],
+      "record": "adapter",
+      "pricing_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "note": "Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Through the Vercel AI SDK, use wrapAISDK."
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "category": "AI models",
+      "packages": ["openai"],
+      "record": "adapter",
+      "pricing_url": "https://developers.openai.com/api/docs/pricing",
+      "note": "Wrap the client with wrapOpenAI. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK."
+    },
+    {
+      "id": "google",
+      "name": "Google Gemini API",
+      "category": "AI models",
+      "packages": ["@google/genai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached and audio tokens, plus those tools returned", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "input_audio_tokens", "unit": "audio input token", "model_id": "the model id the response reports", "quantity": "prompt tokens of audio that weren't cached", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, plus thinking tokens, minus audio and image tokens", "per": "1000000" },
+        { "metric": "output_audio_tokens", "unit": "audio output token", "model_id": "the model id the response reports", "quantity": "output tokens of audio", "per": "1000000" },
+        { "metric": "output_image_tokens", "unit": "image output token", "model_id": "the model id the response reports", "quantity": "output tokens of images", "per": "1000000" },
+        { "metric": "search_queries", "unit": "search query", "model_id": "the model id the response reports", "quantity": "Google searches the response lists", "per": "1000" }
+      ],
+      "pricing_url": "https://aistudio.google.com/docs/pricing",
+      "note": "Take the counts from the response's usage, never from the text. Each token goes under exactly one metric.",
+      "wrap": { "as": "google", "package": "@google/genai", "tested": "3.10.0", "calls": "`models.generateContent`, `generateContentStream`, `embedContent`, and chats. Automatic function calling counts each request", "counts": "Tokens, with cached, audio and image tokens apart, and Google searches", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_audio_tokens", "output_audio_tokens", "output_image_tokens", "search_queries"], "gaps": "Imagen pictures, video, and embeddings whose answer has no token count", "unseen": "The Live API, the Interactions API, batches and cache storage" }
+    },
+    {
+      "id": "google-vertex",
+      "name": "Google Vertex AI (Agent Platform)",
+      "category": "AI models",
+      "packages": [],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id", "quantity": "prompt tokens, minus cached and audio tokens, plus those tools returned", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "input_audio_tokens", "unit": "audio input token", "model_id": "the model id", "quantity": "prompt tokens of audio that weren't cached", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id", "quantity": "output tokens, plus thinking tokens, minus audio and image tokens", "per": "1000000" },
+        { "metric": "output_audio_tokens", "unit": "audio output token", "model_id": "the model id", "quantity": "output tokens of audio", "per": "1000000" },
+        { "metric": "output_image_tokens", "unit": "image output token", "model_id": "the model id", "quantity": "output tokens of images", "per": "1000000" },
+        { "metric": "search_queries", "unit": "search query", "model_id": "the model id", "quantity": "Google searches the response lists", "per": "1000" }
+      ],
+      "pricing_url": "https://cloud.google.com/model-garden/pricing",
+      "note": "Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic.",
+      "wrap": { "as": "google", "package": "@google/genai", "tested": "3.10.0", "calls": "`models.generateContent`, `generateContentStream`, `embedContent`, and chats. Automatic function calling counts each request", "counts": "Tokens, with cached, audio and image tokens apart, and Google searches", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_audio_tokens", "output_audio_tokens", "output_image_tokens", "search_queries"], "gaps": "Imagen pictures, video, and embeddings whose answer has no token count", "unseen": "The Live API, the Interactions API, batches and cache storage" }
+    },
+    {
+      "id": "aws-bedrock",
+      "name": "Amazon Bedrock",
+      "category": "AI models",
+      "packages": ["@aws-sdk/client-bedrock-runtime"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id called", "quantity": "inputTokens from the response's usage, without cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id called", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "input_cache_write_5m_tokens", "unit": "5-minute cache write token", "model_id": "the model id called", "quantity": "cache writes the response lists with a 5-minute life", "per": "1000000" },
+        { "metric": "input_cache_write_1h_tokens", "unit": "1-hour cache write token", "model_id": "the model id called", "quantity": "cache writes the response lists with a 1-hour life", "per": "1000000" },
+        { "metric": "input_cache_write_unspecified_tokens", "unit": "cache write token", "model_id": "the model id called", "quantity": "cacheWriteInputTokens whose life the response doesn't say", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id called", "quantity": "outputTokens from the response's usage", "per": "1000000" }
+      ],
+      "pricing_url": "https://aws.amazon.com/bedrock/pricing/",
+      "note": "Claude through @anthropic-ai/bedrock-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic.",
+      "wrap": { "as": "aws-bedrock", "package": "@aws-sdk/client-bedrock-runtime", "tested": "3.1191.0", "calls": "`ConverseCommand`, `ConverseStreamCommand`", "counts": "Tokens, with cache reads and writes apart. Of a model address only the last part is sent, never the account number", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_cache_write_unspecified_tokens", "input_cache_write_5m_tokens", "input_cache_write_1h_tokens"], "gaps": "`InvokeModel`", "unseen": "Agents and batches, which have clients of their own" }
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "category": "AI models",
+      "packages": ["@mistralai/mistralai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens from the response's usage, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "completion tokens from the response's usage", "per": "1000000" },
+        { "metric": "audio_seconds", "unit": "second of audio", "model_id": "the model id the response reports", "quantity": "seconds of audio in the prompt, from the response's usage", "per": "60" },
+        { "metric": "pages", "unit": "page", "model_id": "the model id the response reports", "quantity": "pages processed, from an OCR response", "per": "1000" }
+      ],
+      "pricing_url": "https://mistral.ai/pricing/",
+      "wrap": { "as": "mistral", "package": "@mistralai/mistralai", "tested": "4.2.0", "calls": "`chat`, `fim` and `agents`: `complete`, `parse`, `stream`, `parseStream`; `embeddings.create`; `ocr.process`", "counts": "Tokens, cached tokens, seconds of audio, pages", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "audio_seconds", "pages"], "unseen": "Audio transcription, conversations and batches" }
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "category": "AI models",
+      "packages": ["cohere-ai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id", "quantity": "billed input tokens from the response", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id", "quantity": "billed output tokens from the response", "per": "1000000" },
+        { "metric": "search_units", "unit": "search unit", "model_id": "the rerank model id", "quantity": "billed search units from a rerank response", "per": "1000" }
+      ],
+      "pricing_url": "https://cohere.com/pricing",
+      "wrap": { "as": "cohere", "package": "cohere-ai", "tested": "8.3.1", "calls": "`chat`, `chatStream`, `embed`, `rerank`, with `CohereClientV2` and `CohereClient`", "counts": "What Cohere says it bills: tokens or search units", "metrics": ["input_uncached_tokens", "output_tokens", "search_units"], "unseen": "Embed jobs, fine-tuning, and older calls such as `generate`" }
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "category": "AI models",
+      "packages": ["groq-sdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens from the response's usage, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "completion tokens from the response's usage", "per": "1000000" }
+      ],
+      "note": "No pricing page could be opened on 15 December 2026; the owner prices it from their Groq account.",
+      "wrap": { "as": "groq", "package": "groq-sdk", "tested": "1.6.0", "calls": "`chat.completions.create`, `embeddings.create`", "counts": "Tokens, for each model a compound system used", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Speech, transcription, translation and batches" }
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "category": "AI models",
+      "packages": ["@openrouter/sdk"],
+      "record": "cost",
+      "cost": "usage.cost from the response, in USD, with the response's id as sourceId",
+      "pricing_url": "https://openrouter.ai/pricing",
+      "note": "It also works with the `openai` client pointed at OpenRouter. With the owner's own provider keys, OpenRouter's figure is only its fee: the tokens are recorded instead, and the owner adds a price. It is one if usage.is_byok is true, or if that is missing and cost is less than half of usage.cost_details.upstream_inference_cost.",
+      "wrap": { "as": "openrouter", "package": "@openrouter/sdk", "tested": "1.5.245", "calls": "Own client: `chat.send`, `responses.send`, `embeddings.generate`. OpenAI's client: `chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "The cost it reports, in US dollars. With your own provider keys in OpenRouter that is only its fee, so tokens are counted instead", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_cache_write_unspecified_tokens"], "gaps": "With OpenAI's client: images, video, speech, transcription and batches", "unseen": "With its own client: images, video, speech, transcription, reranking and batches" }
+    },
+    {
+      "id": "together",
+      "name": "Together AI",
+      "category": "AI models",
+      "packages": ["together-ai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, reasoning included", "per": "1000000" }
+      ],
+      "pricing_url": "https://www.together.ai/pricing",
+      "note": "It also works with the `openai` client pointed at Together AI.",
+      "wrap": { "as": "together", "package": "together-ai", "tested": "1.4.0", "calls": "`chat.completions.create`, `completions.create`, `embeddings.create`, `rerank.create`. OpenAI's client also: `responses.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "Dedicated endpoints, fine-tuning and evaluations" }
+    },
+    {
+      "id": "fireworks",
+      "name": "Fireworks AI",
+      "category": "AI models",
+      "packages": [],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, reasoning included", "per": "1000000" }
+      ],
+      "pricing_url": "https://fireworks.ai/pricing",
+      "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI.",
+      "wrap": { "as": "fireworks", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "Dedicated deployments and fine-tuning" }
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "category": "AI models",
+      "packages": [],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, reasoning included", "per": "1000000" }
+      ],
+      "pricing_url": "https://api-docs.deepseek.com/quick_start/pricing",
+      "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI.",
+      "wrap": { "as": "deepseek", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Chat streams where the app doesn't set `include_usage`" }
+    },
+    {
+      "id": "xai",
+      "name": "Grok (xAI)",
+      "category": "AI models",
+      "packages": [],
+      "record": "cost",
+      "cost": "usage.cost_in_usd_ticks from the response, divided by 10,000,000,000, in USD, with the response's id as sourceId",
+      "pricing_url": "https://docs.grok.com/developers/models",
+      "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI. If a response has no cost, its tokens are recorded, and the owner adds a price.",
+      "wrap": { "as": "xai", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "The cost it reports, tools included. Tokens if it reports none", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "xAI's own calls that OpenAI's client doesn't have" }
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "category": "AI models",
+      "packages": ["@perplexity-ai/perplexity_ai"],
+      "record": "cost",
+      "cost": "usage.cost.total_cost from the response, in USD, with the response's id as sourceId",
+      "estimate": true,
+      "pricing_url": "https://docs.perplexity.ai/docs/getting-started/pricing",
+      "note": "The cost it reports is an estimate or its list price, before the account's discounts and credits: the bill can differ. Calls of its Search API don't report a cost: they count as metric api_requests with model id search, and the owner adds a price.",
+      "wrap": { "as": "perplexity", "package": "@perplexity-ai/perplexity_ai", "tested": "0.46.1", "calls": "`chat.completions.create`, `responses.create`, `embeddings.create`, `search.create`", "counts": "The cost it reports, which can be an estimate or the list price before discounts. Tokens if it reports none. Searches as requests", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "api_requests"], "gaps": "Batches", "unseen": "Asynchronous deep research, contextualized embeddings and browser sessions" }
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "category": "AI models",
+      "packages": ["@cerebras/cerebras_cloud_sdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
+        { "metric": "input_cache_read_tokens", "unit": "cached input token", "model_id": "the model id the response reports", "quantity": "cached tokens from the response's usage", "per": "1000000" },
+        { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, reasoning included", "per": "1000000" }
+      ],
+      "pricing_url": "https://www.cerebras.ai/pricing",
+      "wrap": { "as": "cerebras", "package": "@cerebras/cerebras_cloud_sdk", "tested": "1.92.0", "calls": "`chat.completions.create`, `completions.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Streams without totals", "unseen": "Dedicated endpoints" }
+    },
+    {
+      "id": "voyage",
+      "name": "Voyage AI",
+      "category": "AI models",
+      "packages": ["voyageai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the embedding or rerank model", "quantity": "total_tokens from the response's usage", "per": "1000000" }
+      ],
+      "pricing_url": "https://docs.voyageai.com/docs/pricing",
+      "wrap": { "as": "voyage", "package": "voyageai", "tested": "0.6.1", "calls": "`embed`, `multimodalEmbed`, `contextualizedEmbed`, `rerank`", "counts": "Tokens. What Voyage charges for images and video by size isn't counted apart", "metrics": ["input_uncached_tokens"], "unseen": "Batches" }
+    },
+    {
+      "id": "vercel-ai-gateway",
+      "name": "Vercel AI Gateway",
+      "category": "AI models",
+      "packages": [],
+      "record": "adapter",
+      "pricing_url": "https://vercel.com/docs/ai-gateway/pricing",
+      "note": "Measured through the AI SDK, with wrapAISDK. The gateway reports what each call cost. With the owner's own provider keys it doesn't: the tokens are recorded instead, and the owner adds a price."
+    },
+    {
+      "id": "replicate",
+      "name": "Replicate",
+      "category": "Images, audio and video",
+      "packages": ["replicate"],
+      "record": "usage",
+      "usage": [
+        { "metric": "prediction_seconds", "unit": "second of model time", "model_id": "the model, as owner/name", "quantity": "metrics.predict_time of the finished prediction", "per": "1" }
+      ],
+      "pricing_url": "https://replicate.com/pricing",
+      "note": "Most models are billed by running time, at a rate that depends on the hardware; some are billed per output or token, which the seconds don't show. If the finished prediction has no predict_time, record status unknown.",
+      "wrap": { "as": "replicate", "package": "replicate", "tested": "1.4.0", "calls": "`run`, `predictions.create`, `deployments.predictions.create`, once the app has seen the end through `run`, `wait` or `predictions.get`", "counts": "Seconds the model ran, once for each prediction", "metrics": ["prediction_seconds"], "gaps": "Streams, trainings, and predictions whose result goes to a webhook or that `run` stops waiting for", "unseen": "Predictions the app starts and never asks about again" }
+    },
+    {
+      "id": "deepgram",
+      "name": "Deepgram",
+      "category": "Speech",
+      "packages": ["@deepgram/sdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "audio_seconds", "unit": "second of audio", "model_id": "the model used, such as nova-3", "quantity": "the audio length in seconds from the response's metadata", "per": "60" }
+      ],
+      "pricing_url": "https://deepgram.com/pricing",
+      "wrap": { "as": "deepgram", "package": "@deepgram/sdk", "tested": "5.23.0", "calls": "`listen.v1.media.transcribeUrl`, `transcribeFile`", "counts": "Seconds of audio, times the channels if `multichannel` is set", "metrics": ["audio_seconds"], "unseen": "Live transcription, speech and voice agents" }
+    },
+    {
+      "id": "assemblyai",
+      "name": "AssemblyAI",
+      "category": "Speech",
+      "packages": ["assemblyai"],
+      "record": "usage",
+      "usage": [
+        { "metric": "audio_seconds", "unit": "second of audio", "model_id": "the speech model used", "quantity": "the audio length in seconds of the finished transcript", "per": "3600" }
+      ],
+      "pricing_url": "https://www.assemblyai.com/pricing",
+      "wrap": { "as": "assemblyai", "package": "assemblyai", "tested": "4.44.1", "calls": "`transcripts.transcribe`", "counts": "Seconds of audio of a finished transcript. Extras such as summaries aren't counted apart", "metrics": ["audio_seconds"], "unseen": "Live transcription, the LLM gateway, and transcripts the app submits and checks itself" }
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "category": "Speech",
+      "packages": ["@elevenlabs/elevenlabs-js", "elevenlabs"],
+      "record": "usage",
+      "usage": [
+        { "metric": "text_characters", "unit": "character", "model_id": "the voice model used", "quantity": "the characters sent for speech", "per": "1000" }
+      ],
+      "pricing_url": "https://elevenlabs.io/pricing/api",
+      "wrap": { "as": "elevenlabs", "package": "@elevenlabs/elevenlabs-js", "tested": "2.83.0", "calls": "`textToSpeech` and `textToDialogue`: `convert`, `stream`, and both `WithTimestamps`", "counts": "Characters of the text. Only how many, never the text", "metrics": ["text_characters"], "unseen": "Transcription, music, sound effects, live speech and voice agents" }
+    },
+    {
+      "id": "cartesia",
+      "name": "Cartesia",
+      "category": "Speech",
+      "packages": ["@cartesia/cartesia-js"],
+      "record": "usage",
+      "usage": [
+        { "metric": "text_characters", "unit": "character", "model_id": "the voice model used, such as sonic-3", "quantity": "characters of the text, counted before the call. Send only how many, never the text", "per": "1000" }
+      ],
+      "pricing_url": "https://www.cartesia.ai/pricing",
+      "wrap": { "as": "cartesia", "package": "@cartesia/cartesia-js", "tested": "6.3.0", "calls": "`tts.generate`, `generateSSE`, `infill`", "counts": "Characters of the text. Only how many, never the text", "metrics": ["text_characters"], "gaps": "Transcription of a file", "unseen": "Live speech and transcription, and voice agents" }
+    },
+    {
+      "id": "aws-polly",
+      "name": "Amazon Polly",
+      "category": "Speech",
+      "packages": ["@aws-sdk/client-polly"],
+      "record": "usage",
+      "usage": [
+        { "metric": "text_characters", "unit": "character", "model_id": "the engine: standard, neural, long-form or generative", "quantity": "RequestCharacters from the response", "per": "1000000" }
+      ],
+      "pricing_url": "https://aws.amazon.com/polly/pricing/",
+      "wrap": { "as": "aws-polly", "package": "@aws-sdk/client-polly", "tested": "3.1191.0", "calls": "`SynthesizeSpeechCommand`, `StartSpeechSynthesisTaskCommand`", "counts": "Characters it says it billed", "metrics": ["text_characters"], "unseen": "Live speech in both directions" }
+    },
+    {
+      "id": "tavily",
+      "name": "Tavily",
+      "category": "Search and scraping",
+      "packages": ["@tavily/core", "tavily"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_credits", "unit": "API credit", "model_id": "the endpoint and depth, such as search-advanced", "quantity": "usage.credits from the response when the call sets includeUsage: true", "per": "1" }
+      ],
+      "pricing_url": "https://docs.tavily.com/documentation/api-credits",
+      "note": "Without includeUsage, Tavily documents 1 credit for a basic search and 2 for an advanced one; for other endpoints set includeUsage rather than guess.",
+      "wrap": { "as": "tavily", "package": "@tavily/core", "tested": "1.1.0", "calls": "`search`, `extract`, `crawl`, `map`, `research`, if the call sets `includeUsage: true`", "counts": "Credits", "metrics": ["api_credits"], "gaps": "Calls without `includeUsage: true`" }
+    },
+    {
+      "id": "exa",
+      "name": "Exa",
+      "category": "Search and scraping",
+      "packages": ["exa-js"],
+      "record": "cost",
+      "cost": "costDollars.total from the response, in USD, with an id you create for the call as sourceId",
+      "pricing_url": "https://exa.ai/pricing",
+      "note": "Exa calls this figure an estimate. If the response has no costDollars, use recordUsage with metric search_requests and status unknown.",
+      "wrap": { "as": "exa", "package": "exa-js", "tested": "2.30.0", "calls": "`search`, `findSimilar`, `getContents`, `answer`, and their streams", "counts": "The cost Exa reports, in US dollars. Exa calls it an estimate", "metrics": [], "unseen": "Agents, research and websets" }
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "category": "Search and scraping",
+      "packages": ["@mendable/firecrawl-js"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_credits", "unit": "credit", "model_id": "the endpoint, such as scrape or crawl", "quantity": "creditsUsed from the response's metadata", "per": "1" }
+      ],
+      "pricing_url": "https://www.firecrawl.dev/pricing",
+      "note": "If the response doesn't report creditsUsed, record status unknown rather than counting pages.",
+      "wrap": { "as": "firecrawl", "package": "@mendable/firecrawl-js", "tested": "4.60.1", "calls": "`scrape`, `crawl`, `batchScrape`, `extract`, `agent`, `parse`; `search` and `map` if the answer has the credits", "counts": "Credits the finished job reports", "metrics": ["api_credits"], "gaps": "Jobs started without waiting, and answers without credits" }
+    },
+    {
+      "id": "linkup",
+      "name": "Linkup",
+      "category": "Search and scraping",
+      "packages": ["linkup-sdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_requests", "unit": "API request", "model_id": "the call and what its price depends on, such as search-standard, search-deep-answer or fetch-js", "quantity": "1 for each successful call", "per": "1" }
+      ],
+      "pricing_url": "https://docs.linkup.so/pages/documentation/platform/pricing",
+      "wrap": { "as": "linkup", "package": "linkup-sdk", "tested": "3.8.0", "calls": "`search`, `fetch`", "counts": "Requests, by depth and kind of answer", "metrics": ["api_requests"], "gaps": "Research and tasks" }
+    },
+    {
+      "id": "parallel",
+      "name": "Parallel",
+      "category": "Search and scraping",
+      "packages": ["parallel-web"],
+      "record": "usage",
+      "usage": [
+        { "metric": "units", "unit": "unit", "model_id": "the item's name in the response's usage list", "quantity": "the item's count in the response's usage list", "per": "1000" }
+      ],
+      "pricing_url": "https://docs.parallel.ai/getting-started/pricing",
+      "note": "One answer can list several items: record each one.",
+      "wrap": { "as": "parallel", "package": "parallel-web", "tested": "1.8.0", "calls": "`search` and `extract`, also in `beta`; searches for images, shopping, flights and places", "counts": "The items its answer says it charged", "metrics": ["units"], "gaps": "Tasks", "unseen": "Task groups, monitors, hotels, responses and decisions" }
+    },
+    {
+      "id": "scrapingbee",
+      "name": "ScrapingBee",
+      "category": "Search and scraping",
+      "packages": ["scrapingbee"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_credits", "unit": "API credit", "model_id": "the call, such as html-api or google-search", "quantity": "the Spb-cost header of the response", "per": "1" }
+      ],
+      "pricing_url": "https://www.scrapingbee.com/pricing/",
+      "note": "Plans are a monthly fee with credits included. The owner can price a credit as the plan's fee divided by the credits it includes.",
+      "wrap": { "as": "scrapingbee", "package": "scrapingbee", "tested": "2.0.0", "calls": "All calls of its client", "counts": "Credits, from the answer's header", "metrics": ["api_credits"], "gaps": "Answers without the Spb-cost header" }
+    },
+    {
+      "id": "apify",
+      "name": "Apify",
+      "category": "Search and scraping",
+      "packages": ["apify-client"],
+      "record": "cost",
+      "cost": "the finished run's usageTotalUsd, in USD, with the run id as sourceId",
+      "pricing_url": "https://apify.com/pricing",
+      "wrap": { "as": "apify", "package": "apify-client", "tested": "3.0.0", "calls": "`actor().call`, `task().call`", "counts": "The cost the finished run reports, in US dollars", "metrics": [], "gaps": "Runs that end without a cost", "unseen": "Runs the app starts without waiting for them" }
+    },
+    {
+      "id": "browserbase",
+      "name": "Browserbase",
+      "category": "Search and scraping",
+      "packages": ["@browserbasehq/sdk", "browserbase"],
+      "record": "usage",
+      "usage": [
+        { "metric": "browser_minutes", "unit": "browser minute", "model_id": "session", "quantity": "minutes from the session's start to its end", "per": "60" }
+      ],
+      "pricing_url": "https://www.browserbase.com/pricing"
+    },
+    {
+      "id": "pinecone",
+      "name": "Pinecone",
+      "category": "Vector databases",
+      "packages": ["@pinecone-database/pinecone"],
+      "record": "usage",
+      "usage": [
+        { "metric": "read_units", "unit": "read unit", "model_id": "index. Not the index's name, which can be a customer's", "quantity": "usage.readUnits from a query or fetch response", "per": "1000000" },
+        { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "index, or the hosted model called", "quantity": "tokens embedded, from the response's usage", "per": "1000000" },
+        { "metric": "rerank_units", "unit": "rerank unit", "model_id": "index, or the hosted model called", "quantity": "rerank units from the response's usage", "per": "1000" }
+      ],
+      "pricing_url": "https://www.pinecone.io/pricing/",
+      "note": "Writes and storage aren't reported per call: the owner can enter the invoice under Fixed costs to compare. If the app already records the index's name as the model id, keep it: the owner's price is for that name.",
+      "wrap": { "as": "pinecone", "package": "@pinecone-database/pinecone", "tested": "10.0.0", "calls": "`query`, `fetch`, `fetchByMetadata`, `searchRecords`, with and without a namespace; `inference.embed`, `inference.rerank`", "counts": "Read units, tokens and rerank units. Never the name of an index or namespace", "metrics": ["read_units", "input_uncached_tokens", "rerank_units"], "unseen": "Writes, deletes, storage and assistants" }
+    },
+    {
+      "id": "turbopuffer",
+      "name": "turbopuffer",
+      "category": "Vector databases",
+      "packages": ["@turbopuffer/turbopuffer"],
+      "record": "usage",
+      "usage": [
+        { "metric": "bytes_queried", "unit": "byte of queries", "model_id": "namespace. Not the namespace's name, which can be a customer's", "quantity": "billing.billable_logical_bytes_queried from the response", "per": "1000000000000" },
+        { "metric": "bytes_returned", "unit": "byte of results", "model_id": "namespace", "quantity": "billing.billable_logical_bytes_returned from the response", "per": "1000000000" },
+        { "metric": "bytes_written", "unit": "byte of writes", "model_id": "namespace", "quantity": "billing.billable_logical_bytes_written from the response", "per": "1000000000" }
+      ],
+      "pricing_url": "https://turbopuffer.com/pricing",
+      "note": "Plans have a monthly minimum.",
+      "wrap": { "as": "turbopuffer", "package": "@turbopuffer/turbopuffer", "tested": "2.15.0", "calls": "`query`, `multiQuery`, `write`", "counts": "Bytes it says it billed. Never the name of a namespace", "metrics": ["bytes_queried", "bytes_returned", "bytes_written"], "unseen": "Storage" }
+    },
+    {
+      "id": "resend",
+      "name": "Resend",
+      "category": "Email",
+      "packages": ["resend"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
+      ],
+      "pricing_url": "https://resend.com/pricing",
+      "note": "Most plans are a monthly fee with emails included. The owner can price an email as the plan's fee divided by the emails it includes.",
+      "wrap": { "as": "resend", "package": "resend", "tested": "6.45.0", "calls": "`emails.send`, `batch.send`", "counts": "Recipients: to, cc and bcc. Only how many, never the addresses", "metrics": ["emails_sent"], "gaps": "Broadcasts" }
+    },
+    {
+      "id": "sendgrid",
+      "name": "SendGrid",
+      "category": "Email",
+      "packages": ["@sendgrid/mail"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
+      ],
+      "note": "Most plans are a monthly fee with emails included.",
+      "wrap": { "as": "sendgrid", "package": "@sendgrid/mail", "tested": "8.1.6", "calls": "`send`, `sendMultiple`", "counts": "Recipients: to, cc and bcc. Only how many. Not those sent in sandbox mode", "metrics": ["emails_sent"], "gaps": "Emails sent with a callback", "unseen": "Marketing campaigns" }
+    },
+    {
+      "id": "postmark",
+      "name": "Postmark",
+      "category": "Email",
+      "packages": ["postmark"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
+      ],
+      "pricing_url": "https://postmarkapp.com/pricing",
+      "note": "Most plans are a monthly fee with emails included.",
+      "wrap": { "as": "postmark", "package": "postmark", "tested": "5.1.1", "calls": "`sendEmail`, `sendEmailWithTemplate`, and both batches", "counts": "Recipients: to, cc and bcc. Only how many", "metrics": ["emails_sent"], "gaps": "Bulk email" }
+    },
+    {
+      "id": "mailgun",
+      "name": "Mailgun",
+      "category": "Email",
+      "packages": ["mailgun.js"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" }
+      ],
+      "note": "Most plans are a monthly fee with emails included. Its pricing page couldn't be checked automatically on 16 December 2026.",
+      "wrap": { "as": "mailgun", "package": "mailgun.js", "tested": "14.1.2", "calls": "`messages.create`", "counts": "Recipients: to, cc and bcc. Only how many. A mailing list counts as one address. Not those sent in test mode", "metrics": ["emails_sent"], "unseen": "Email validation" }
+    },
+    {
+      "id": "brevo",
+      "name": "Brevo",
+      "category": "Email",
+      "packages": ["@getbrevo/brevo"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" },
+        { "metric": "sms_segments", "unit": "SMS segment", "model_id": "sms-<calling code of the recipient>, such as sms-1 or sms-44. Never the number", "quantity": "smsCount from the response", "per": "1" }
+      ],
+      "pricing_url": "https://www.brevo.com/pricing/",
+      "note": "Most plans are a monthly fee with emails included.",
+      "wrap": { "as": "brevo", "package": "@getbrevo/brevo", "tested": "6.3.0", "calls": "`transactionalEmails.sendTransacEmail`, `transactionalSms.sendTransacSms`", "counts": "Recipients of emails: to, cc and bcc, only how many, and not those sent in the sandbox. SMS segments, by calling code", "metrics": ["emails_sent", "sms_segments"], "unseen": "Campaigns and WhatsApp" }
+    },
+    {
+      "id": "mailersend",
+      "name": "MailerSend",
+      "category": "Email",
+      "packages": ["mailersend"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" }
+      ],
+      "pricing_url": "https://www.mailersend.com/pricing",
+      "note": "Most plans are a monthly fee with emails included.",
+      "wrap": { "as": "mailersend", "package": "mailersend", "tested": "3.9.0", "calls": "`email.send`, `email.sendBulk`", "counts": "Recipients: to, cc and bcc. Only how many", "metrics": ["emails_sent"], "unseen": "Text messages and email verification" }
+    },
+    {
+      "id": "aws-ses",
+      "name": "Amazon SES",
+      "category": "Email",
+      "packages": ["@aws-sdk/client-sesv2", "@aws-sdk/client-ses"],
+      "record": "usage",
+      "usage": [
+        { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" }
+      ],
+      "pricing_url": "https://aws.amazon.com/ses/pricing/",
+      "wrap": { "as": "aws-ses", "package": "@aws-sdk/client-sesv2", "tested": "3.1191.0", "calls": "Single and bulk emails, with `@aws-sdk/client-sesv2` and `@aws-sdk/client-ses`", "counts": "Recipients: to, cc and bcc. Only how many. Not the size of attachments", "metrics": ["emails_sent"], "gaps": "Raw messages whose recipients are only in their headers" }
+    },
+    {
+      "id": "twilio",
+      "name": "Twilio",
+      "category": "Messaging",
+      "packages": ["twilio"],
+      "record": "usage",
+      "usage": [
+        { "metric": "sms_segments", "unit": "SMS segment", "model_id": "sms-<calling code of the recipient>, such as sms-1 or sms-44. Never the number", "quantity": "numSegments of the sent message", "per": "1" },
+        { "metric": "call_minutes", "unit": "call minute", "model_id": "voice-<calling code>, such as voice-1", "quantity": "the call's duration in seconds, divided by 60 and rounded up", "per": "1" },
+        { "metric": "messages_sent", "unit": "message", "model_id": "mms-<calling code> or whatsapp-<calling code>", "quantity": "1 for each picture or WhatsApp message", "per": "1" }
+      ],
+      "pricing_url": "https://www.twilio.com/en-us/sms/pricing/us",
+      "note": "Prices depend on the country, so its calling code is part of the model id. If the app already records another name, such as sms-us, keep it: the owner's price is for that name. A message sent through a Messaging Service reports 0 segments at first: then record status unknown. Twilio's price field can take up to a day to fill in, so don't wait for it.",
+      "wrap": { "as": "twilio", "package": "twilio", "tested": "6.4.1", "calls": "`messages.create`, with a promise or a callback", "counts": "SMS segments, picture and WhatsApp messages, by calling code, such as `sms-44`. Never the number or the text", "metrics": ["sms_segments", "messages_sent"], "gaps": "Calls, and SMS sent through a Messaging Service, whose segments aren't known yet", "unseen": "Verify, Lookup and everything else" }
+    },
+    {
+      "id": "telnyx",
+      "name": "Telnyx",
+      "category": "Messaging",
+      "packages": ["telnyx"],
+      "record": "usage",
+      "usage": [
+        { "metric": "sms_segments", "unit": "SMS segment", "model_id": "sms-<calling code of the recipient>, such as sms-1 or sms-44. Never the number", "quantity": "data.parts from the response", "per": "1" },
+        { "metric": "messages_sent", "unit": "message", "model_id": "mms-<calling code>", "quantity": "1 for each picture message", "per": "1" }
+      ],
+      "pricing_url": "https://telnyx.com/pricing/messaging",
+      "note": "If the answer says what the message cost in US dollars, the wrapper records that instead.",
+      "wrap": { "as": "telnyx", "package": "telnyx", "tested": "7.35.0", "calls": "`messages.send`", "counts": "Its cost if it gives one in US dollars. Else SMS segments and picture messages, by calling code. Never the number or the text", "metrics": ["sms_segments", "messages_sent"], "gaps": "Answers without a cost or segments", "unseen": "Calls, Verify, WhatsApp, group messages, and its other ways to send, such as `sendLongCode`" }
+    },
+    {
+      "id": "x",
+      "name": "X",
+      "category": "Social media",
+      "packages": ["twitter-api-v2", "@xdevplatform/xdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "posts_read", "unit": "post read", "model_id": "api-pay-per-use", "quantity": "posts in the response: those in data, and those in includes.tweets", "per": "1000" },
+        { "metric": "users_read", "unit": "user profile read", "model_id": "api-pay-per-use", "quantity": "users in the response: those in data, and those in includes.users", "per": "1000" },
+        { "metric": "follows_read", "unit": "follower or following read", "model_id": "api-pay-per-use", "quantity": "accounts returned by a followers or following request", "per": "1000" },
+        { "metric": "likes_read", "unit": "like read", "model_id": "api-pay-per-use", "quantity": "likes in the response", "per": "1000" },
+        { "metric": "dm_events_read", "unit": "direct message event read", "model_id": "api-pay-per-use", "quantity": "events in the response", "per": "1000" },
+        { "metric": "owned_reads", "unit": "read of your own data", "model_id": "api-pay-per-use", "quantity": "everything returned by a request X counts as an Owned Read, instead of the metrics above", "per": "1000" },
+        { "metric": "posts_created", "unit": "post created", "model_id": "api-pay-per-use", "quantity": "1 for each post without a link", "per": "1" },
+        { "metric": "posts_with_url_created", "unit": "post with a link created", "model_id": "api-pay-per-use", "quantity": "1 for each post whose text has a link", "per": "1" }
+      ],
+      "pricing_url": "https://docs.x.com/x-api/getting-started/pricing",
+      "note": "Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. For anything else X charges for, choose a metric name, and the owner adds its price."
+    },
+    {
+      "id": "google-maps",
+      "name": "Google Maps Platform",
+      "category": "Maps",
+      "packages": ["@googlemaps/google-maps-services-js"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding or places-text-search", "quantity": "1 per request", "per": "1000" },
+        { "metric": "matrix_elements", "unit": "route element", "model_id": "distance-matrix", "quantity": "origins times destinations, from the response's rows", "per": "1000" }
+      ],
+      "pricing_url": "https://mapsplatform.google.com/pricing/",
+      "wrap": { "as": "google-maps", "package": "@googlemaps/google-maps-services-js", "tested": "3.4.2", "calls": "Geocoding, directions, places, roads, elevation, time zone, geolocation, distance matrix", "counts": "Requests, and elements of a matrix. Refused requests aren't counted", "metrics": ["api_requests", "matrix_elements"], "unseen": "Maps shown in the browser. Which fields of a place were asked for isn't recorded, though it can change the price" }
+    },
+    {
+      "id": "mapbox",
+      "name": "Mapbox",
+      "category": "Maps",
+      "packages": ["@mapbox/mapbox-sdk"],
+      "record": "usage",
+      "usage": [
+        { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding or directions", "quantity": "1 per request", "per": "1000" }
+      ],
+      "pricing_url": "https://www.mapbox.com/pricing"
+    },
+    {
+      "id": "deepl",
+      "name": "DeepL",
+      "category": "Translation and documents",
+      "packages": ["deepl-node"],
+      "record": "usage",
+      "usage": [
+        { "metric": "text_characters", "unit": "character", "model_id": "translate or translate-document", "quantity": "billedCharacters from the result", "per": "1000000" }
+      ],
+      "pricing_url": "https://www.deepl.com/en/pro",
+      "wrap": { "as": "deepl", "package": "deepl-node", "tested": "2.1.0", "calls": "`translateText`, `translateDocument`", "counts": "Characters it says it billed", "metrics": ["text_characters"], "gaps": "DeepL Write's `rephraseText`", "unseen": "DeepL Write's `correctText`, and voice" }
+    },
+    {
+      "id": "aws-textract",
+      "name": "Amazon Textract",
+      "category": "Translation and documents",
+      "packages": ["@aws-sdk/client-textract"],
+      "record": "usage",
+      "usage": [
+        { "metric": "pages", "unit": "page", "model_id": "what was asked for: detect-text, analyze-expense, analyze-id, or analyze- and the features, such as analyze-forms-tables", "quantity": "DocumentMetadata.Pages from the response", "per": "1000" }
+      ],
+      "pricing_url": "https://aws.amazon.com/textract/pricing/",
+      "wrap": { "as": "aws-textract", "package": "@aws-sdk/client-textract", "tested": "3.1191.0", "calls": "`DetectDocumentText`, `AnalyzeDocument`, `AnalyzeExpense`, `AnalyzeID`", "counts": "Pages, by what was asked for", "metrics": ["pages"], "gaps": "Jobs the app starts and collects later" }
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "category": "Payments",
+      "packages": ["stripe"],
+      "record": "revenue",
+      "pricing_url": "https://stripe.com/pricing",
+      "note": "Leave payment code as it is. List it in atomicunit.json as \"not tracked: payments\"."
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "category": "Hosting",
+      "packages": ["@vercel/blob", "@vercel/kv", "@vercel/postgres"],
+      "record": "fixed",
+      "pricing_url": "https://vercel.com/pricing"
+    },
+    {
+      "id": "render",
+      "name": "Render",
+      "category": "Hosting",
+      "packages": [],
+      "record": "fixed",
+      "pricing_url": "https://render.com/pricing"
+    },
+    {
+      "id": "fly",
+      "name": "Fly.io",
+      "category": "Hosting",
+      "packages": [],
+      "record": "fixed",
+      "pricing_url": "https://fly.io/pricing/"
+    },
+    {
+      "id": "railway",
+      "name": "Railway",
+      "category": "Hosting",
+      "packages": [],
+      "record": "fixed",
+      "pricing_url": "https://railway.com/pricing"
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "category": "Hosting",
+      "packages": [],
+      "record": "fixed",
+      "pricing_url": "https://www.cloudflare.com/plans/"
+    },
+    {
+      "id": "aws",
+      "name": "Amazon Web Services",
+      "category": "Hosting",
+      "packages": ["@aws-sdk/client-s3"],
+      "record": "fixed",
+      "pricing_url": "https://aws.amazon.com/pricing/"
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "category": "Databases",
+      "packages": ["@supabase/supabase-js"],
+      "record": "fixed",
+      "pricing_url": "https://supabase.com/pricing"
+    },
+    {
+      "id": "neon",
+      "name": "Neon",
+      "category": "Databases",
+      "packages": ["@neondatabase/serverless"],
+      "record": "fixed",
+      "pricing_url": "https://neon.com/pricing"
+    },
+    {
+      "id": "upstash",
+      "name": "Upstash",
+      "category": "Databases",
+      "packages": ["@upstash/redis"],
+      "record": "fixed",
+      "pricing_url": "https://upstash.com/pricing/redis"
+    },
+    {
+      "id": "clerk",
+      "name": "Clerk",
+      "category": "Sign-in",
+      "packages": ["@clerk/nextjs", "@clerk/backend"],
+      "record": "fixed",
+      "pricing_url": "https://clerk.com/pricing"
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "category": "Monitoring",
+      "packages": ["@sentry/nextjs", "@sentry/node"],
+      "record": "fixed",
+      "pricing_url": "https://sentry.io/pricing/"
+    },
+    {
+      "id": "posthog",
+      "name": "PostHog",
+      "category": "Monitoring",
+      "packages": ["posthog-node"],
+      "record": "fixed",
+      "pricing_url": "https://posthog.com/pricing"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "category": "Development",
+      "packages": [],
+      "record": "fixed",
+      "pricing_url": "https://github.com/pricing"
+    }
+  ],
+  "frameworks": [
+    { "package": "ai", "name": "Vercel AI SDK", "tested": ["5.0.300", "6.0.348", "7.1.7"], "note": "Not a service: it calls others. Wrap each provider or model it is given with `atomicunit.wrapAISDK(openai)`, and use what that returns. Each call is recorded under the provider it went to (anthropic, openai, google, ...). See `providers.md`. Don't also record its calls by hand." }
+  ]
+}

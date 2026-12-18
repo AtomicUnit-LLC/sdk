@@ -1,0 +1,38 @@
+name: Integrations
+# Once a week: do the SDK's tests still pass with each service's newest package? The result is on the run's page, and the
+# run fails if one doesn't. Not a check of a change: a new version of someone else's package must not block one.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+# Runs code of packages published minutes ago, so this can do nothing but read the repository.
+permissions:
+  contents: read
+concurrency:
+  group: integrations
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      # The tests need it built.
+      - run: npm run build
+      - run: node integration-check.mjs "$RUNNER_TEMP/report.json"
+      - name: Show the result
+        if: ${{ !cancelled() }}
+        run: |
+          [ -f "$RUNNER_TEMP/report.json" ] || exit 0
+          { echo '~~~~'; jq -r '.packages[] | "\(.result)\t\(.name) \(.version)", (.details[] | "\t\(.)")' "$RUNNER_TEMP/report.json"; echo '~~~~'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: report
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: ignore

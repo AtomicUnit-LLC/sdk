@@ -1,0 +1,109 @@
+# What the adapters cover
+
+Tested with the official SDKs, using recorded response shapes.
+
+| Package | Tested versions |
+|---|---|
+| `@anthropic-ai/sdk` | 0.100.0, 1.16.0, 1.21.0 |
+| `openai` | 5.23.2, 6.49.0, 7.74.0 |
+| `@google/genai` | 3.10.0 |
+| `@aws-sdk/client-bedrock-runtime` | 3.1191.0 |
+| `@mistralai/mistralai` | 4.2.0 |
+| `cohere-ai` | 8.3.1 |
+| `groq-sdk` | 1.6.0 |
+| `@deepgram/sdk` | 5.23.0 |
+| `assemblyai` | 4.44.1 |
+| `@elevenlabs/elevenlabs-js` | 2.83.0 |
+| `@tavily/core` | 1.1.0 |
+| `exa-js` | 2.30.0 |
+| `@mendable/firecrawl-js` | 4.60.1 |
+| `resend` | 6.45.0 |
+| `@sendgrid/mail` | 8.1.6 |
+| `postmark` | 5.1.1 |
+| `@openrouter/sdk` | 1.5.245 |
+| `together-ai` | 1.4.0 |
+| `@perplexity-ai/perplexity_ai` | 0.46.1 |
+| `@cerebras/cerebras_cloud_sdk` | 1.92.0 |
+| `voyageai` | 0.6.1 |
+| `replicate` | 1.4.0 |
+| `@cartesia/cartesia-js` | 6.3.0 |
+| `@aws-sdk/client-polly` | 3.1191.0 |
+| `linkup-sdk` | 3.8.0 |
+| `parallel-web` | 1.8.0 |
+| `scrapingbee` | 2.0.0 |
+| `apify-client` | 3.0.0 |
+| `@pinecone-database/pinecone` | 10.0.0 |
+| `@turbopuffer/turbopuffer` | 2.15.0 |
+| `mailgun.js` | 14.1.2 |
+| `@getbrevo/brevo` | 6.3.0 |
+| `mailersend` | 3.9.0 |
+| `@aws-sdk/client-sesv2` | 3.1191.0 |
+| `twilio` | 6.4.1 |
+| `telnyx` | 7.35.0 |
+| `@googlemaps/google-maps-services-js` | 3.4.2 |
+| `deepl-node` | 2.1.0 |
+| `@aws-sdk/client-textract` | 3.1191.0 |
+| `@aws-sdk/client-ses` | 3.1191.0 |
+| `ai` (Vercel AI SDK) | 5.0.300, 6.0.348, 7.1.7 |
+
+Other versions from 0.100 (Anthropic) and 5 (OpenAI) probably work. The validator tells you if yours isn't a tested one.
+
+## Measured automatically
+
+| Provider | Calls |
+|---|---|
+| Anthropic | `messages.create`, `.parse`, `.stream`, and `beta.messages` including the tool runner. Cache reads and writes, batch, fast and US-only prices, web search, and the separately billed compaction, advisor and fallback steps |
+| OpenAI | `chat.completions.create`, `.parse`, `.stream`; `responses.create`, `.parse`, `.stream`; `embeddings.create`. Cache reads and writes, service tiers, long prompts, web and file search |
+
+With `wrap`, 40 more services, in streams too where the service has them. `services.md` has the table "Measured with `wrap`": for each one the calls that are measured, what is counted, what appears as not measured, and what doesn't appear at all.
+
+With `wrapAISDK`, for `ai` 5 to 7: `generateText`, `streamText`, `generateObject`, `streamObject`, agents, `embed`, `embedMany` and, from `ai` 6, `rerank`. Once for each request a model answers, so every step of an agent counts. A failed attempt that wasn't charged doesn't. Reranking is measured if the provider reports its cost; else it appears as not measured.
+
+| Provider in the AI SDK | What is recorded |
+|---|---|
+| Anthropic, OpenAI | Tokens and tools the provider charges for, under `anthropic` and `openai`. List prices apply if the provider is called at its own address |
+| AI Gateway, OpenRouter, xAI, Perplexity | The cost each reports, in US dollars. Without one, such as with the owner's own provider keys, tokens. Perplexity's can be an estimate or its list price before discounts |
+| Others | Tokens, under the provider's id: `google`, `google-vertex`, `aws-bedrock`, `mistral`, `groq` and so on |
+
+List prices exist only for Anthropic and OpenAI, called at their own address, and for X's pay-per-use API. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
+
+## Recorded as "not measured"
+
+The call appears in AtomicUnit so the gap is visible, with no cost:
+
+- Anthropic Message Batches
+- OpenAI batches, images, speech, transcription, `responses.compact`, and background responses
+- OpenAI chat streams where the app doesn't set `stream_options: { include_usage: true }`. Suggest adding it: the app then receives one extra final chunk with an empty `choices` list, so check that its stream code copes
+- responses the app reads itself with `asResponse()`. `withResponse()` gives the same response and is measured
+- with `wrap`: the calls `services.md` lists as shown as not measured, and a stream the app stops reading
+- with `wrapAISDK`: images, speech and transcription, reranking without a reported cost, and a stream the app stops reading
+- calls that time out or are cancelled, which the provider may still charge for
+
+## Partly measured
+
+- An Anthropic or OpenAI stream the app stops reading: the input is counted, the output isn't known.
+- Code execution, hosted containers and image generation tools inside a response: the tokens are priced, the tool's own charge isn't.
+
+## Not visible at all
+
+- For services measured with `wrap`: the calls `services.md` lists as not shown, and any other call it doesn't name. Record them with `recordUsage` if the app uses them
+- Clients that aren't wrapped, including a copy made with `withOptions()`: wrap that copy too
+- A streamed call whose stream the app never reads, or a call whose promise nobody awaits. With `wrap`, also a stream read with `getReader()`, `tee()` or `pipeTo()` instead of `for await`
+- OpenAI videos, audio translations, image variations and legacy `completions`. Record them with `recordUsage` if the app uses them
+- Anthropic's and OpenAI's own packages for Amazon Bedrock, Google Cloud and Azure: usage is recorded if the client has the same shape, but not priced until the owner adds prices
+- Models of the AI SDK that don't come from a wrapped provider, including a model named as text unless the default provider is wrapped, and realtime models. Video appears only with some versions, as not measured: don't rely on it
+- A Replicate prediction the app starts and never asks about again
+- Other frameworks that call providers without the official SDKs. Use `recordUsage` with the token counts they return, and these metric names: `input_uncached_tokens`, `input_cache_read_tokens`, `input_cache_write_5m_tokens`, `output_tokens`. Each token goes under exactly one name. With OpenAI-style totals, subtract cached tokens from the input first
+- The final request of an app that crashes before sending
+
+## Other services
+
+`services.md` lists the common ones, with the id, method and metric names to record each under. For a service it doesn't list:
+
+| Service | Use |
+|---|---|
+| Priced per call or per unit | `recordUsage` with a short lowercase id, the unit as the metric, and the plan or option that changes the price as `modelId` |
+| A service that returns the price | `recordCost` with that price and its charge id |
+| Hosting, database, fixed monthly plans | Nothing in code. The owner enters the bill under Fixed costs |
+
+Record after the call succeeds, next to the code that makes it. Write the record once, in the app's own wrapper for that service, not at every place it is used.
