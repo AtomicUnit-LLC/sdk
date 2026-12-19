@@ -1,10 +1,10 @@
 ---
 name: atomicunit
 description: Add, change, audit or repair AtomicUnit, AI and software observation, in a server-side TypeScript or Node.js app, or over HTTP in Python and other languages, so the owner sees what the app's AI and other paid services do, who it is for and what it costs, in as much or as little detail as they chose. Use when asked to integrate AtomicUnit, to observe or track AI usage or costs with it, when adding a feature, agent or provider that costs money to an app that uses @atomicunit/sdk, or when changing its reporting policy.
-license: MIT
+license: FSL-1.1-MIT
 compatibility: Node.js 22 or later, server side only. Works with Next.js on the Node runtime, and on Cloudflare Workers with nodejs_compat. Other languages report over HTTP.
 metadata:
-  version: "0.9.9"
+  version: "0.9.10"
 ---
 
 # AtomicUnit integration guide
@@ -196,7 +196,7 @@ Create or update `atomicunit.json` in the repository root. It says what you foun
 
 ```json
 {
-  "guide_version": "0.9.9",
+  "guide_version": "0.9.10",
   "app": "Acme",
   "policy_revision": 1,
   "client_module": "lib/atomicunit.ts",

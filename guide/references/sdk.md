@@ -1,6 +1,6 @@
 # SDK reference
 
-`@atomicunit/sdk` 0.9.9. Server only. ES module, usable from CommonJS on Node 22.12 or later.
+`@atomicunit/sdk` 0.9.10. Server only. ES module, usable from CommonJS on Node 22.12 or later.
 
 ## createAtomicUnit(options?)
 

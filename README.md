@@ -41,4 +41,8 @@ The easiest way to add it is to give your coding agent the integration guide in 
 
 The SDK is a project of its own: it is built, tested and released from this repository, and AtomicUnit only receives what it sends. What that is, and what stays compatible between versions, is in [the event format](https://github.com/AtomicUnit-LLC/sdk/blob/main/docs/event-format.md).
 
-To help, read [CONTRIBUTING.md](https://github.com/AtomicUnit-LLC/sdk/blob/main/CONTRIBUTING.md). Report a vulnerability as [SECURITY.md](https://github.com/AtomicUnit-LLC/sdk/blob/main/SECURITY.md) says, not in a public issue. MIT license.
+To help, read [CONTRIBUTING.md](https://github.com/AtomicUnit-LLC/sdk/blob/main/CONTRIBUTING.md). Report a vulnerability as [SECURITY.md](https://github.com/AtomicUnit-LLC/sdk/blob/main/SECURITY.md) says, not in a public issue.
+
+## License
+
+[Functional Source License](https://github.com/AtomicUnit-LLC/sdk/blob/main/LICENSE) (FSL-1.1-MIT). You may read the code, change it and use it in your own applications, commercial ones too. You may not use it to make a product or service that competes with AtomicUnit. Each version also becomes available under the MIT license two years after its release. The LICENSE file is what counts.

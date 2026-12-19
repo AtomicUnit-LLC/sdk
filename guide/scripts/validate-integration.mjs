@@ -516,7 +516,7 @@ else {
 // --- Report ----------------------------------------------------------------------------------------------------
 const count = (s) => results.filter((r) => r.status === s).length;
 const totals = { pass: count("pass"), fail: count("fail"), unknown: count("unknown"), skipped: count("skipped") };
-if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.9", dir, totals, results }, null, 2));
+if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.10", dir, totals, results }, null, 2));
 else {
   for (const r of results) console.log(`${r.status.padEnd(8)} ${r.id}: ${r.evidence}`);
   console.log(`\n${totals.pass} passed, ${totals.fail} failed, ${totals.unknown} unknown, ${totals.skipped} skipped.`);
