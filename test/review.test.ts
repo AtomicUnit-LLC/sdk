@@ -1,4 +1,4 @@
-// Weaknesses found by reviewing 0.5.0 as a careful customer would. Six of these tests fail on that version; the others guard the fixes.
+// Weaknesses found by reviewing the SDK as a careful customer would.
 import { createHmac } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";

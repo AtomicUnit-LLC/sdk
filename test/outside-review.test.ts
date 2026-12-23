@@ -1,4 +1,4 @@
-// What an outside review of 0.5.1 found, apart from ids, which are in policy.test.ts.
+// Found by an outside review, apart from ids, which are in policy.test.ts.
 import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";

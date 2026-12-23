@@ -1,4 +1,4 @@
-// What a second outside review, of 0.6.0, found. Eleven of these fail on 0.6.0; the others guard the fixes on every provider version.
+// Found by a second outside review, on every provider version.
 import Anthropic from "@anthropic-ai/sdk";
 import AnthropicOld from "anthropic-sdk-0-100";
 import Anthropic116 from "anthropic-sdk-1-16";

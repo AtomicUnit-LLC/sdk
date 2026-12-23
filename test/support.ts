@@ -1,7 +1,7 @@
 import { createAtomicUnit, type AtomicUnit, type AtomicUnitOptions, type Diagnostic, type ReportingPolicy } from "../src/index.js";
 import type { AtomicUnitEvent, NameEvent, RecordedEvent, UsageEvent } from "../src/schema.js";
 
-/** Everything allowed, as before policies existed. */
+/** Everything allowed. */
 export const ALL_NAMED: ReportingPolicy = { revision: 1, customer: "named", user: "named", feature: "named", agent: "named", activity: "named" };
 export const TEST_KEY = "atomicunit_test_0123456789abcdefghijklmnop";
 

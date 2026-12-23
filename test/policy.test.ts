@@ -101,7 +101,7 @@ describe("what leaves the application", () => {
 });
 
 describe("ids", () => {
-  // What an outside reviewer tried on 0.5.1. The first, second and third were sent as they were.
+  // Ids an outside reviewer tried, which look random but can belong to someone.
   it.each([FIRM, "48213", "4915112345678900", "198765432", "01ARZ3NDEKTSV4RRFFQ69G5FAV", "507f1f77bcf86cd799439011", "acme"])("never sends %s itself under an anonymous choice", async (id) => {
     const without = await one({ policy: policy(), opaqueIds: true }, { accountId: id, userId: id });
     expect(sent(without.h)).not.toContain(id);
