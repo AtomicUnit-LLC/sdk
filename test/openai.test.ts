@@ -1,10 +1,11 @@
 import Latest from "openai";
 import V5 from "openai-5";
 import V6 from "openai-6";
+import V779 from "openai-7-79";
 import { describe, expect, it } from "vitest";
 import { harness, metrics, sse } from "./support.js";
 
-const versions = { "5": V5, "6": V6, latest: Latest } as unknown as Record<string, typeof Latest>;
+const versions = { "5": V5, "6": V6, "7.79": V779, latest: Latest } as unknown as Record<string, typeof Latest>;
 const chatUsage = { prompt_tokens: 12_000, completion_tokens: 500, total_tokens: 12_500, prompt_tokens_details: { cached_tokens: 4_000, cache_write_tokens: 3_000 }, completion_tokens_details: { reasoning_tokens: 200 } };
 const chat = { id: "c1", object: "chat.completion", created: 1, model: "gpt-6-sol", service_tier: "default", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "SECRET" } }], usage: chatUsage };
 // The worked example in OpenAI's prompt caching guide.
@@ -75,6 +76,26 @@ describe.each(Object.entries(versions))("openai %s", (_name, OpenAI) => {
     await s.sdk.flush();
     expect(s.usage()).toHaveLength(1);
     expect(metrics(s.usage()[0])).toMatchObject({ output_tokens: 500, web_search_requests: 1 });
+  });
+
+  // Up to 7.79 tee() reads through the stream's `iterator` and a loop through two places; from 7.80 nothing uses `iterator`.
+  it("records a chat stream once however the app reads it", async () => {
+    const params = { model: "gpt-6-sol", messages, stream: true as const, stream_options: { include_usage: true } };
+    const split = setup(() => sse(chunks(true)));
+    const [a, b] = (await split.client.chat.completions.create(params)).tee();
+    const read = async (stream: AsyncIterable<unknown>) => { let n = 0; for await (const _ of stream) n++; return n; };
+    expect(await Promise.all([read(a), read(b)])).toEqual([3, 3]);
+    const converted = setup(() => sse(chunks(true)));
+    const text = await new Response((await converted.client.chat.completions.create(params)).toReadableStream()).text();
+    expect(text.trim().split("\n")).toHaveLength(3);
+    const stopped = setup(() => sse(chunks(true)));
+    for await (const _ of await stopped.client.chat.completions.create(params)) break;
+    await Promise.all([split.sdk.flush(), converted.sdk.flush(), stopped.sdk.flush()]);
+    for (const s of [split, converted]) {
+      expect(s.usage()).toHaveLength(1);
+      expect(metrics(s.usage()[0]).output_tokens).toBe(500);
+    }
+    expect(stopped.usage()).toMatchObject([{ usage_status: "unknown", usage_status_reason: "stream_interrupted", usage: [] }]);
   });
 
   it("records the chat stream() helper once", async () => {

@@ -213,51 +213,62 @@ export function tapStream(stream: object, onEvent: (event: unknown) => void, end
       // see guard()
     }
   };
-  const tap = (inner: AsyncIterator<unknown>): AsyncIterableIterator<unknown> => ({
-    async next(...args: [] | [undefined]) {
-      let r: IteratorResult<unknown>;
-      try {
-        r = await inner.next(...args);
-      } catch (err) {
-        finish(err);
-        throw err;
-      }
-      if (r.done) finish(undefined, true);
-      else {
+  /** The first one read. A stream may read through another of its own places, which must not count the same events again. */
+  let reading: object | undefined;
+  const tap = (inner: AsyncIterator<unknown>): AsyncIterableIterator<unknown> => {
+    const me = {};
+    const mine = () => (reading ??= me) === me;
+    return {
+      async next(...args: [] | [undefined]) {
+        const counts = mine();
+        let r: IteratorResult<unknown>;
         try {
-          onEvent(r.value);
-        } catch {
-          // see guard()
+          r = await inner.next(...args);
+        } catch (err) {
+          if (counts) finish(err);
+          throw err;
         }
-      }
-      return r;
-    },
-    async return(value?: unknown) {
-      finish();
-      return inner.return ? inner.return(value) : { done: true as const, value };
-    },
-    async throw(err?: unknown) {
-      finish();
-      if (inner.throw) return inner.throw(err);
-      throw err;
-    },
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-  });
-  // Both SDKs' Stream class reads, tees and converts through `iterator`.
+        if (!counts) return r;
+        if (r.done) finish(undefined, true);
+        else {
+          try {
+            onEvent(r.value);
+          } catch {
+            // see guard()
+          }
+        }
+        return r;
+      },
+      async return(value?: unknown) {
+        if (mine()) finish();
+        return inner.return ? inner.return(value) : { done: true as const, value };
+      },
+      async throw(err?: unknown) {
+        if (mine()) finish();
+        if (inner.throw) return inner.throw(err);
+        throw err;
+      },
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+    };
+  };
+  const follow = () => {
+    const original = s[Symbol.asyncIterator];
+    s[Symbol.asyncIterator] = () => tap(original.call(s));
+  };
+  // Both SDKs' Stream class reads, tees and converts through `iterator`. OpenAI's chat streams also get a reader of their
+  // own: before openai 7.80 it reads through `iterator` and tee() goes around it, and since then nothing calls `iterator`.
   if (typeof s.iterator === "function") {
     const original = s.iterator;
     s.iterator = () => tap(original.call(s));
+    if (Object.hasOwn(s, Symbol.asyncIterator)) follow();
   } else if (typeof s.next === "function") {
     // A generator is its own iterator, and may be read with next() directly.
     const own = { next: s.next.bind(s), ...(s.return ? { return: s.return.bind(s) } : {}), ...(s.throw ? { throw: s.throw.bind(s) } : {}) };
     const { next, return: stop, throw: fail } = tap(own);
     Object.assign(s, { next, return: stop, throw: fail });
-  } else {
-    const original = s[Symbol.asyncIterator];
-    s[Symbol.asyncIterator] = () => tap(original.call(s));
-  }
+  } else follow();
 }
 
 /** Timeouts and cancellations can be billed by the provider, and the response that would say so never arrived. */

@@ -160,7 +160,7 @@
       ],
       "pricing_url": "https://fireworks.ai/pricing",
       "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI.",
-      "wrap": { "as": "fireworks", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "Dedicated deployments and fine-tuning" }
+      "wrap": { "as": "fireworks", "package": "openai", "tested": "7.82.1", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "Dedicated deployments and fine-tuning" }
     },
     {
       "id": "deepseek",
@@ -175,7 +175,7 @@
       ],
       "pricing_url": "https://api-docs.deepseek.com/quick_start/pricing",
       "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI.",
-      "wrap": { "as": "deepseek", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Chat streams where the app doesn't set `include_usage`" }
+      "wrap": { "as": "deepseek", "package": "openai", "tested": "7.82.1", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "Tokens, with cached tokens apart", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Chat streams where the app doesn't set `include_usage`" }
     },
     {
       "id": "xai",
@@ -186,7 +186,7 @@
       "cost": "usage.cost_in_usd_ticks from the response, divided by 10,000,000,000, in USD, with the response's id as sourceId",
       "pricing_url": "https://docs.grok.com/developers/models",
       "note": "It has no client of its own here: wrap the `openai` client that points at its address, instead of using wrapOpenAI. If a response has no cost, its tokens are recorded, and the owner adds a price.",
-      "wrap": { "as": "xai", "package": "openai", "tested": "7.74.0", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "The cost it reports, tools included. Tokens if it reports none", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "xAI's own calls that OpenAI's client doesn't have" }
+      "wrap": { "as": "xai", "package": "openai", "tested": "7.82.1", "calls": "`chat.completions.create`, `completions.create`, `responses.create`, `embeddings.create`", "counts": "The cost it reports, tools included. Tokens if it reports none", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens"], "gaps": "Images, video, speech, transcription and batches started with `create`; streams without totals", "unseen": "xAI's own calls that OpenAI's client doesn't have" }
     },
     {
       "id": "perplexity",

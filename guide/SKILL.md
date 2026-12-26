@@ -4,7 +4,7 @@ description: Add, change, audit or repair AtomicUnit, AI and software observatio
 license: FSL-1.1-MIT
 compatibility: Node.js 22 or later, server side only. Works with Next.js on the Node runtime, and on Cloudflare Workers with nodejs_compat. Other languages report over HTTP.
 metadata:
-  version: "0.9.10"
+  version: "0.9.11"
 ---
 
 # AtomicUnit integration guide
@@ -196,7 +196,7 @@ Create or update `atomicunit.json` in the repository root. It says what you foun
 
 ```json
 {
-  "guide_version": "0.9.10",
+  "guide_version": "0.9.11",
   "app": "Acme",
   "policy_revision": 1,
   "client_module": "lib/atomicunit.ts",

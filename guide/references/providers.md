@@ -5,7 +5,7 @@ Tested with the official SDKs, using recorded response shapes.
 | Package | Tested versions |
 |---|---|
 | `@anthropic-ai/sdk` | 0.100.0, 1.16.0, 1.21.0 |
-| `openai` | 5.23.2, 6.49.0, 7.74.0 |
+| `openai` | 5.23.2, 6.49.0, 7.79.0, 7.82.1 |
 | `@google/genai` | 3.10.0 |
 | `@aws-sdk/client-bedrock-runtime` | 3.1191.0 |
 | `@mistralai/mistralai` | 4.2.0 |

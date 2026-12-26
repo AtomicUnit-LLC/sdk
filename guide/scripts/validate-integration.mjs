@@ -34,7 +34,7 @@ const json = (f) => {
 };
 const list = (a, n = 5) => (a.length > n ? `${a.slice(0, n).join(", ")} and ${a.length - n} more` : a.join(", "));
 
-const TESTED = { "@anthropic-ai/sdk": { from: [0, 100], tested: ["0.100.0", "1.16.0", "1.21.0"] }, openai: { from: [5, 0], tested: ["5.23.2", "6.49.0", "7.74.0"] } };
+const TESTED = { "@anthropic-ai/sdk": { from: [0, 100], tested: ["0.100.0", "1.16.0", "1.21.0"] }, openai: { from: [5, 0], tested: ["5.23.2", "6.49.0", "7.79.0", "7.82.1"] } };
 /**
  * AtomicUnit's service list: in the package at guide/services.json, in the skill next to SKILL.md. A prompt to review,
  * not a complete list of what costs money.
@@ -516,7 +516,7 @@ else {
 // --- Report ----------------------------------------------------------------------------------------------------
 const count = (s) => results.filter((r) => r.status === s).length;
 const totals = { pass: count("pass"), fail: count("fail"), unknown: count("unknown"), skipped: count("skipped") };
-if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.10", dir, totals, results }, null, 2));
+if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.11", dir, totals, results }, null, 2));
 else {
   for (const r of results) console.log(`${r.status.padEnd(8)} ${r.id}: ${r.evidence}`);
   console.log(`\n${totals.pass} passed, ${totals.fail} failed, ${totals.unknown} unknown, ${totals.skipped} skipped.`);
