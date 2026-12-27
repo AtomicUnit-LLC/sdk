@@ -31,12 +31,16 @@ All but `name` can also have `account_id`, `user_id`, `feature_id`, `activity_id
 
 | Type | What it is | Its fields; those with `?` can be missing |
 |---|---|---|
-| `usage` | What one call used | `provider`, `model_id`, `operation?`, `usage` (a list of `metric` and `quantity`, at most 20, each metric once), `usage_status?` (`complete` if missing, `partial`, `unknown`), `usage_status_reason?`, `conditions?` (`service_tier?`, `speed?`, `inference_geo?`, `platform?`, `billed?`) |
+| `usage` | What one call used | `provider`, `model_id`, `operation?`, `usage` (a list of `metric` and `quantity`, at most 20, each metric once), `usage_status?` (`complete` if missing, `partial`, `unknown`), `usage_status_reason?`, `conditions?` (`service_tier?`, `speed?`, `inference_geo?`, `platform?`, `billed?`, `requests?`) |
 | `cost` | What one call cost, where the service says so | `provider`, `model_id?`, `amount`, `currency`, `source_id` |
 | `driver` | A quantity without a price | `metric`, `quantity` |
 | `activity` | How one execution ended | `activity_id`, `execution_id`, `outcome` (`completed`, `failed`) |
 | `revenue` | A payment | `kind` (`payment`, `refund`, `fee`), `amount`, `currency`, `source_id` |
 | `name` | What to call an id on screen | `kind` (`account`, `user`, `feature`, `agent`), `subject_id`, `name` |
+
+`requests` is how many requests a record adds up, if more than one: a batch is one record. Where a price depends on the length of a request, use the average, never the total.
+
+A batch that several processes look at has the same `event_id` in each, starting with `batch.`, but may differ in who it is for. The first one counts.
 
 Amounts are decimals written as text, never negative. Quantities are numbers or such decimals. `complete` usage has at least one metric. Usage that isn't known is `unknown` or `partial`, and must never be shown as zero.
 

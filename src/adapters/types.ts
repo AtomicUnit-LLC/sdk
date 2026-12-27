@@ -10,6 +10,8 @@ export interface ObservedUsage {
   status: UsageStatus;
   reason?: string;
   conditions: PricingConditions;
+  /** Only for what several processes can see. Made from the provider's own id, never from the application's. */
+  eventId?: string;
 }
 
 export interface AdapterHost {

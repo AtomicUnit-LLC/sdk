@@ -14,8 +14,8 @@ Wrap the client where it is created. Nothing else to record.
 
 | Service | Id | Packages | Note |
 |---|---|---|---|
-| [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) | `anthropic` | `@anthropic-ai/sdk`, `@anthropic-ai/bedrock-sdk`, `@anthropic-ai/vertex-sdk` | Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Through the Vercel AI SDK, use wrapAISDK. |
-| [OpenAI](https://developers.openai.com/api/docs/pricing) | `openai` | `openai` | Wrap the client with wrapOpenAI. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK. |
+| [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) | `anthropic` | `@anthropic-ai/sdk`, `@anthropic-ai/bedrock-sdk`, `@anthropic-ai/vertex-sdk` | Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Batches are recorded when the app reads their results. Through the Vercel AI SDK, use wrapAISDK. |
+| [OpenAI](https://developers.openai.com/api/docs/pricing) | `openai` | `openai` | Wrap the client with wrapOpenAI. Images, transcription and speech are measured where the answer says what was used. Batches are recorded when the app retrieves them after they end. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK. |
 | [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/pricing) | `vercel-ai-gateway` | — | Measured through the AI SDK, with wrapAISDK. The gateway reports what each call cost. With the owner's own provider keys it doesn't: the tokens are recorded instead, and the owner adds a price. |
 
 ## Measured with `wrap`
@@ -51,6 +51,7 @@ Wrap the official client where it is created, such as `atomicunit.wrap("groq", n
 | Parallel | `parallel` | `wrap("parallel", client)` | `parallel-web` | `search` and `extract`, also in `beta`; searches for images, shopping, flights and places | The items its answer says it charged | Tasks | Task groups, monitors, hotels, responses and decisions |
 | ScrapingBee | `scrapingbee` | `wrap("scrapingbee", client)` | `scrapingbee` | All calls of its client | Credits, from the answer's header | Answers without the Spb-cost header | — |
 | Apify | `apify` | `wrap("apify", client)` | `apify-client` | `actor().call`, `task().call` | The cost the finished run reports, in US dollars | Runs that end without a cost | Runs the app starts without waiting for them |
+| Browserbase | `browserbase` | `wrap("browserbase", client)` | `@browserbasehq/sdk` | `sessions.create`, once the app has seen the end through `sessions.retrieve` or `sessions.update`; `search.web`; `fetchAPI.create` | Browser minutes by the size of the browser, bytes through its proxies, searches and fetches | Agent runs | Sessions whose end the app never asks for, or asks for in another process: call `sessions.retrieve(id)` once after closing the browser. Models used through its Model Gateway |
 | Pinecone | `pinecone` | `wrap("pinecone", client)` | `@pinecone-database/pinecone` | `query`, `fetch`, `fetchByMetadata`, `searchRecords`, with and without a namespace; `inference.embed`, `inference.rerank` | Read units, tokens and rerank units. Never the name of an index or namespace | — | Writes, deletes, storage and assistants |
 | turbopuffer | `turbopuffer` | `wrap("turbopuffer", client)` | `@turbopuffer/turbopuffer` | `query`, `multiQuery`, `write` | Bytes it says it billed. Never the name of a namespace | — | Storage |
 | Resend | `resend` | `wrap("resend", client)` | `resend` | `emails.send`, `batch.send` | Recipients: to, cc and bcc. Only how many, never the addresses | Broadcasts | — |
@@ -62,7 +63,9 @@ Wrap the official client where it is created, such as `atomicunit.wrap("groq", n
 | Amazon SES | `aws-ses` | `wrap("aws-ses", client)` | `@aws-sdk/client-sesv2` | Single and bulk emails, with `@aws-sdk/client-sesv2` and `@aws-sdk/client-ses` | Recipients: to, cc and bcc. Only how many. Not the size of attachments | Raw messages whose recipients are only in their headers | — |
 | Twilio | `twilio` | `wrap("twilio", client)` | `twilio` | `messages.create`, with a promise or a callback | SMS segments, picture and WhatsApp messages, by calling code, such as `sms-44`. Never the number or the text | Calls, and SMS sent through a Messaging Service, whose segments aren't known yet | Verify, Lookup and everything else |
 | Telnyx | `telnyx` | `wrap("telnyx", client)` | `telnyx` | `messages.send` | Its cost if it gives one in US dollars. Else SMS segments and picture messages, by calling code. Never the number or the text | Answers without a cost or segments | Calls, Verify, WhatsApp, group messages, and its other ways to send, such as `sendLongCode` |
+| X | `x` | `wrap("x", client)` | `twitter-api-v2` | Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk` | Everything in an answer, by kind. A post or user read again on the same UTC day isn't counted again, as far as this process knows | Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages | Version 1.1 of the API, and events sent to a webhook |
 | Google Maps Platform | `google-maps` | `wrap("google-maps", client)` | `@googlemaps/google-maps-services-js` | Geocoding, directions, places, roads, elevation, time zone, geolocation, distance matrix | Requests, and elements of a matrix. Refused requests aren't counted | — | Maps shown in the browser. Which fields of a place were asked for isn't recorded, though it can change the price |
+| Mapbox | `mapbox` | `wrap("mapbox", client)` | `@mapbox/mapbox-sdk` | Geocoding, directions, matrix, map matching, isochrone, optimization, tilequery and static images. Wrap the base client, and make each service with it | Requests, and elements of a matrix | Uploads and published tilesets | Maps shown in the browser or an app, a service made with its own access token, and managing styles, datasets and tokens |
 | DeepL | `deepl` | `wrap("deepl", client)` | `deepl-node` | `translateText`, `translateDocument` | Characters it says it billed | DeepL Write's `rephraseText` | DeepL Write's `correctText`, and voice |
 | Amazon Textract | `aws-textract` | `wrap("aws-textract", client)` | `@aws-sdk/client-textract` | `DetectDocumentText`, `AnalyzeDocument`, `AnalyzeExpense`, `AnalyzeID` | Pages, by what was asked for | Jobs the app starts and collects later | — |
 
@@ -84,7 +87,7 @@ Packages: `@google/genai`. [Prices](https://aistudio.google.com/docs/pricing).
 | `output_image_tokens` | image output token | the model id the response reports | output tokens of images |
 | `search_queries` | search query | the model id the response reports | Google searches the response lists |
 
-Take the counts from the response's usage, never from the text. Each token goes under exactly one metric.
+Take the counts from the response's usage, never from the text. Each token goes under exactly one metric. From 12 January 2027 Google charges 1.25 times the input price for tokens a Gemini 4 model writes to its cache. Its answers don't say how many, so AtomicUnit counts them as ordinary input and the cost shown can be too low. Don't estimate them.
 
 ### Google Vertex AI (Agent Platform): `google-vertex`
 
@@ -100,7 +103,7 @@ Take the counts from the response's usage, never from the text. Each token goes 
 | `output_image_tokens` | image output token | the model id | output tokens of images |
 | `search_queries` | search query | the model id | Google searches the response lists |
 
-Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic.
+Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic. Cache writes of Gemini 4 models: as under google.
 
 ### Amazon Bedrock: `aws-bedrock`
 
@@ -309,7 +312,9 @@ Packages: `@browserbasehq/sdk`, `browserbase`. [Prices](https://www.browserbase.
 
 | Metric | Unit | `modelId` | Quantity |
 |---|---|---|---|
-| `browser_minutes` | browser minute | session | minutes from the session's start to its end |
+| `browser_minutes` | browser minute | session, or session-large and session-xlarge for the bigger browsers | minutes from the session's start to its end |
+| `proxy_bytes` | byte through a proxy | the same as for the session's minutes | proxyBytes of the ended session, if there are any |
+| `api_requests` | search or fetch | search or fetch, with what the price depends on, such as search-exa-deep or fetch-proxies | 1 for each successful call |
 
 ### Pinecone: `pinecone`
 
@@ -442,7 +447,7 @@ Packages: `twitter-api-v2`, `@xdevplatform/xdk`. [Prices](https://docs.x.com/x-a
 | `posts_created` | post created | api-pay-per-use | 1 for each post without a link |
 | `posts_with_url_created` | post with a link created | api-pay-per-use | 1 for each post whose text has a link |
 
-Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. For anything else X charges for, choose a metric name, and the owner adds its price.
+Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.
 
 ### Google Maps Platform: `google-maps`
 
@@ -459,7 +464,8 @@ Packages: `@mapbox/mapbox-sdk`. [Prices](https://www.mapbox.com/pricing).
 
 | Metric | Unit | `modelId` | Quantity |
 |---|---|---|---|
-| `api_requests` | request | the API called, such as geocoding or directions | 1 per request |
+| `api_requests` | request | the API called, such as geocoding, geocoding-permanent or directions | 1 per request |
+| `matrix_elements` | matrix element | matrix | sources times destinations |
 
 ### DeepL: `deepl`
 

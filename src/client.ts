@@ -288,12 +288,12 @@ export function createAtomicUnit(given: AtomicUnitOptions = {}): AtomicUnit {
     return out;
   }
 
-  /** The only way into the queue. `a` has been through the policy; this keeps ids out of the other fields. */
-  function send(body: Body, a: Attribution, at: Date, eventId?: string, name = "event", ownSource = false): void {
+  /** The only way into the queue. `a` has been through the policy; this keeps ids out of the other fields. `own`: the ids aren't the application's. */
+  function send(body: Body, a: Attribution, at: Date, eventId?: string, name = "event", own = false): void {
     if (!transport || (body.event_type === "activity" && modes.activity === "disabled")) return;
     // Sending a record with a made-up id instead could count it twice when the application sends it again.
-    const id = eventId === undefined ? `evt_${randomUUID()}` : reference(name, eventId);
-    const source = "source_id" in body ? (ownSource ? body.source_id : reference(name, body.source_id)) : undefined;
+    const id = eventId === undefined ? `evt_${randomUUID()}` : own ? eventId : reference(name, eventId);
+    const source = "source_id" in body ? (own ? body.source_id : reference(name, body.source_id)) : undefined;
     if (id === undefined || ("source_id" in body && source === undefined)) {
       diagnostics.dropped++;
       return;
@@ -343,7 +343,7 @@ export function createAtomicUnit(given: AtomicUnitOptions = {}): AtomicUnit {
           usage_status: o.status,
           ...(o.reason ? { usage_status_reason: o.reason } : {}),
           conditions: o.conditions,
-        }, context, at);
+        }, context, at, o.eventId !== undefined && ID_PATTERN.test(o.eventId) ? o.eventId : undefined, "event", true);
       } catch {
         diagnostics.report("adapter_error", "A provider call could not be recorded.");
       }

@@ -10,7 +10,7 @@
       "packages": ["@anthropic-ai/sdk", "@anthropic-ai/bedrock-sdk", "@anthropic-ai/vertex-sdk"],
       "record": "adapter",
       "pricing_url": "https://platform.claude.com/docs/en/about-claude/pricing",
-      "note": "Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Through the Vercel AI SDK, use wrapAISDK."
+      "note": "Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Batches are recorded when the app reads their results. Through the Vercel AI SDK, use wrapAISDK."
     },
     {
       "id": "openai",
@@ -19,7 +19,7 @@
       "packages": ["openai"],
       "record": "adapter",
       "pricing_url": "https://developers.openai.com/api/docs/pricing",
-      "note": "Wrap the client with wrapOpenAI. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK."
+      "note": "Wrap the client with wrapOpenAI. Images, transcription and speech are measured where the answer says what was used. Batches are recorded when the app retrieves them after they end. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK."
     },
     {
       "id": "google",
@@ -37,7 +37,7 @@
         { "metric": "search_queries", "unit": "search query", "model_id": "the model id the response reports", "quantity": "Google searches the response lists", "per": "1000" }
       ],
       "pricing_url": "https://aistudio.google.com/docs/pricing",
-      "note": "Take the counts from the response's usage, never from the text. Each token goes under exactly one metric.",
+      "note": "Take the counts from the response's usage, never from the text. Each token goes under exactly one metric. From 12 January 2027 Google charges 1.25 times the input price for tokens a Gemini 4 model writes to its cache. Its answers don't say how many, so AtomicUnit counts them as ordinary input and the cost shown can be too low. Don't estimate them.",
       "wrap": { "as": "google", "package": "@google/genai", "tested": "3.10.0", "calls": "`models.generateContent`, `generateContentStream`, `embedContent`, and chats. Automatic function calling counts each request", "counts": "Tokens, with cached, audio and image tokens apart, and Google searches", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_audio_tokens", "output_audio_tokens", "output_image_tokens", "search_queries"], "gaps": "Imagen pictures, video, and embeddings whose answer has no token count", "unseen": "The Live API, the Interactions API, batches and cache storage" }
     },
     {
@@ -56,7 +56,7 @@
         { "metric": "search_queries", "unit": "search query", "model_id": "the model id", "quantity": "Google searches the response lists", "per": "1000" }
       ],
       "pricing_url": "https://cloud.google.com/model-garden/pricing",
-      "note": "Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic.",
+      "note": "Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic. Cache writes of Gemini 4 models: as under google.",
       "wrap": { "as": "google", "package": "@google/genai", "tested": "3.10.0", "calls": "`models.generateContent`, `generateContentStream`, `embedContent`, and chats. Automatic function calling counts each request", "counts": "Tokens, with cached, audio and image tokens apart, and Google searches", "metrics": ["input_uncached_tokens", "input_cache_read_tokens", "output_tokens", "input_audio_tokens", "output_audio_tokens", "output_image_tokens", "search_queries"], "gaps": "Imagen pictures, video, and embeddings whose answer has no token count", "unseen": "The Live API, the Interactions API, batches and cache storage" }
     },
     {
@@ -400,9 +400,12 @@
       "packages": ["@browserbasehq/sdk", "browserbase"],
       "record": "usage",
       "usage": [
-        { "metric": "browser_minutes", "unit": "browser minute", "model_id": "session", "quantity": "minutes from the session's start to its end", "per": "60" }
+        { "metric": "browser_minutes", "unit": "browser minute", "model_id": "session, or session-large and session-xlarge for the bigger browsers", "quantity": "minutes from the session's start to its end", "per": "60" },
+        { "metric": "proxy_bytes", "unit": "byte through a proxy", "model_id": "the same as for the session's minutes", "quantity": "proxyBytes of the ended session, if there are any", "per": "1000000000" },
+        { "metric": "api_requests", "unit": "search or fetch", "model_id": "search or fetch, with what the price depends on, such as search-exa-deep or fetch-proxies", "quantity": "1 for each successful call", "per": "1000" }
       ],
-      "pricing_url": "https://www.browserbase.com/pricing"
+      "pricing_url": "https://www.browserbase.com/pricing",
+      "wrap": { "as": "browserbase", "package": "@browserbasehq/sdk", "tested": "2.31.0", "calls": "`sessions.create`, once the app has seen the end through `sessions.retrieve` or `sessions.update`; `search.web`; `fetchAPI.create`", "counts": "Browser minutes by the size of the browser, bytes through its proxies, searches and fetches", "metrics": ["browser_minutes", "proxy_bytes", "api_requests"], "gaps": "Agent runs", "unseen": "Sessions whose end the app never asks for, or asks for in another process: call `sessions.retrieve(id)` once after closing the browser. Models used through its Model Gateway" }
     },
     {
       "id": "pinecone",
@@ -569,7 +572,8 @@
         { "metric": "posts_with_url_created", "unit": "post with a link created", "model_id": "api-pay-per-use", "quantity": "1 for each post whose text has a link", "per": "1" }
       ],
       "pricing_url": "https://docs.x.com/x-api/getting-started/pricing",
-      "note": "Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. For anything else X charges for, choose a metric name, and the owner adds its price."
+      "note": "Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.",
+      "wrap": { "as": "x", "package": "twitter-api-v2", "tested": "1.31.0", "calls": "Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk`", "counts": "Everything in an answer, by kind. A post or user read again on the same UTC day isn't counted again, as far as this process knows", "metrics": ["posts_read", "users_read", "follows_read", "likes_read", "dm_events_read", "posts_created", "posts_with_url_created"], "gaps": "Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages", "unseen": "Version 1.1 of the API, and events sent to a webhook" }
     },
     {
       "id": "google-maps",
@@ -591,9 +595,11 @@
       "packages": ["@mapbox/mapbox-sdk"],
       "record": "usage",
       "usage": [
-        { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding or directions", "quantity": "1 per request", "per": "1000" }
+        { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding, geocoding-permanent or directions", "quantity": "1 per request", "per": "1000" },
+        { "metric": "matrix_elements", "unit": "matrix element", "model_id": "matrix", "quantity": "sources times destinations", "per": "1000" }
       ],
-      "pricing_url": "https://www.mapbox.com/pricing"
+      "pricing_url": "https://www.mapbox.com/pricing",
+      "wrap": { "as": "mapbox", "package": "@mapbox/mapbox-sdk", "tested": "0.16.2", "calls": "Geocoding, directions, matrix, map matching, isochrone, optimization, tilequery and static images. Wrap the base client, and make each service with it", "counts": "Requests, and elements of a matrix", "metrics": ["api_requests", "matrix_elements"], "gaps": "Uploads and published tilesets", "unseen": "Maps shown in the browser or an app, a service made with its own access token, and managing styles, datasets and tokens" }
     },
     {
       "id": "deepl",

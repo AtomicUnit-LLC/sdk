@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.12
+
+New with `wrapOpenAI` and `wrapAnthropic`: OpenAI images, transcription, translation, speech of `tts-1` and `tts-1-hd`, and batches, and Anthropic message batches. They were shown as not measured, or for translation not at all. Where OpenAI's answer doesn't say what was used, they still are. A batch is recorded when the app asks for its result, no longer when it starts. If your app reports any of these by hand, remove that, or they count twice. AtomicUnit has OpenAI's list prices for them.
+
+The event format has a new optional condition, `requests`, for records that add up a batch, and a batch has the same `event_id` in every process.
+
+New with `wrap`: Browserbase, Mapbox and X, the last with `twitter-api-v2` or X's own `@xdevplatform/xdk`. An app that reports these by hand can keep doing so; replace that with `wrap` or leave it, never both.
+
+AtomicUnit now has list prices for the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage too, so most of their models no longer need a price from you.
+
+From 12 January 2027 Google charges for writing to the cache on Gemini 4 models. Its answers don't say how many tokens were written, so the SDK can't record them, and those costs can be too low.
+
+The guide asks the coding agent for short comments where it adds AtomicUnit: what it is for, what it never sends, and that a call made without it isn't measured.
+
 ## 0.9.11
 
 Fixed: with `openai` 7.80 and later, streamed chat completions weren't recorded, nor shown as not measured. That includes services called through OpenAI's client, such as DeepSeek and Fireworks. Calls missed before can't be added afterwards. Nothing else changes, and no code has to.

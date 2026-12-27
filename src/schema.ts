@@ -73,6 +73,8 @@ export interface PricingConditions {
   platform?: "first_party" | "other";
   /** "no": the provider documents this call as free. "uncertain": it can't be told from the response. */
   billed?: "yes" | "no" | "uncertain";
+  /** How many requests this record adds up, if more than one. Where the price depends on a request's length, that is their average. */
+  requests?: number;
 }
 
 export interface UsageEvent extends BaseEvent {
@@ -151,6 +153,7 @@ export const METRICS = {
   output: "output_tokens",
   outputAudio: "output_audio_tokens",
   outputImage: "output_image_tokens",
+  inputImage: "input_image_tokens",
 } as const;
 
 export type ResultStatus = "accepted" | "duplicate" | "conflict" | "rejected";

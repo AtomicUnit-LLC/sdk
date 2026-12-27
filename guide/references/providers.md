@@ -42,6 +42,10 @@ Tested with the official SDKs, using recorded response shapes.
 | `telnyx` | 7.35.0 |
 | `@googlemaps/google-maps-services-js` | 3.4.2 |
 | `deepl-node` | 2.1.0 |
+| `@browserbasehq/sdk` | 2.31.0 |
+| `@mapbox/mapbox-sdk` | 0.16.2 |
+| `twitter-api-v2` | 1.31.0 |
+| `@xdevplatform/xdk` | 0.15.0 |
 | `@aws-sdk/client-textract` | 3.1191.0 |
 | `@aws-sdk/client-ses` | 3.1191.0 |
 | `ai` (Vercel AI SDK) | 5.0.300, 6.0.348, 7.1.7 |
@@ -52,10 +56,10 @@ Other versions from 0.100 (Anthropic) and 5 (OpenAI) probably work. The validato
 
 | Provider | Calls |
 |---|---|
-| Anthropic | `messages.create`, `.parse`, `.stream`, and `beta.messages` including the tool runner. Cache reads and writes, batch, fast and US-only prices, web search, and the separately billed compaction, advisor and fallback steps |
-| OpenAI | `chat.completions.create`, `.parse`, `.stream`; `responses.create`, `.parse`, `.stream`; `embeddings.create`. Cache reads and writes, service tiers, long prompts, web and file search |
+| Anthropic | `messages.create`, `.parse`, `.stream`, and `beta.messages` including the tool runner; `messages.batches`, also under `beta`, when the app reads the results. Cache reads and writes, batch, fast and US-only prices, web search, and the separately billed compaction, advisor and fallback steps |
+| OpenAI | `chat.completions.create`, `.parse`, `.stream`; `responses.create`, `.parse`, `.stream`; `embeddings.create`; `images.generate` and `.edit` of GPT Image models; `audio.transcriptions.create`; `audio.translations.create` with `verbose_json`; `audio.speech.create` with `tts-1` and `tts-1-hd`; `batches`, when `batches.retrieve` shows the end. Cache reads and writes, service tiers, long prompts, web and file search |
 
-With `wrap`, 40 more services, in streams too where the service has them. `services.md` has the table "Measured with `wrap`": for each one the calls that are measured, what is counted, what appears as not measured, and what doesn't appear at all.
+With `wrap`, 43 more services, in streams too where the service has them. `services.md` has the table "Measured with `wrap`": for each one the calls that are measured, what is counted, what appears as not measured, and what doesn't appear at all.
 
 With `wrapAISDK`, for `ai` 5 to 7: `generateText`, `streamText`, `generateObject`, `streamObject`, agents, `embed`, `embedMany` and, from `ai` 6, `rerank`. Once for each request a model answers, so every step of an agent counts. A failed attempt that wasn't charged doesn't. Reranking is measured if the provider reports its cost; else it appears as not measured.
 
@@ -65,23 +69,29 @@ With `wrapAISDK`, for `ai` 5 to 7: `generateText`, `streamText`, `generateObject
 | AI Gateway, OpenRouter, xAI, Perplexity | The cost each reports, in US dollars. Without one, such as with the owner's own provider keys, tokens. Perplexity's can be an estimate or its list price before discounts |
 | Others | Tokens, under the provider's id: `google`, `google-vertex`, `aws-bedrock`, `mistral`, `groq` and so on |
 
-List prices exist only for Anthropic and OpenAI, called at their own address, and for X's pay-per-use API. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
+List prices exist only for Anthropic, OpenAI, the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage, called at their own address, and for X's pay-per-use API. OpenAI's image, transcription and speech models have none, nor do Gemini's searches, video and some embeddings, Cohere's rerankers, or some models of the others. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
 
 ## Recorded as "not measured"
 
 The call appears in AtomicUnit so the gap is visible, with no cost:
 
-- Anthropic Message Batches
-- OpenAI batches, images, speech, transcription, `responses.compact`, and background responses
+- Anthropic batch results the app stops reading before the end
+- OpenAI `responses.compact`, background responses, image variations, images of DALL·E models, batches of images or videos, and speech of models other than `tts-1` and `tts-1-hd`
+- OpenAI transcription or translation whose answer doesn't say what was used: the formats `text`, `srt` and `vtt`, and Whisper translation in any but `verbose_json`
 - OpenAI chat streams where the app doesn't set `stream_options: { include_usage: true }`. Suggest adding it: the app then receives one extra final chunk with an empty `choices` list, so check that its stream code copes
 - responses the app reads itself with `asResponse()`. `withResponse()` gives the same response and is measured
 - with `wrap`: the calls `services.md` lists as shown as not measured, and a stream the app stops reading
 - with `wrapAISDK`: images, speech and transcription, reranking without a reported cost, and a stream the app stops reading
 - calls that time out or are cancelled, which the provider may still charge for
 
+## Batches
+
+A batch is recorded once, however many processes look at it, at the batch price and the time it ended. In the process that started it, it belongs to the context it was started in. If another job collects it, call `batches.retrieve` or `batches.results` there inside `withContext` with the same customer and feature. One batch has one context: for a batch with requests of several customers, leave the customer out.
+
 ## Partly measured
 
 - An Anthropic or OpenAI stream the app stops reading: the input is counted, the output isn't known.
+- An OpenAI batch: the tokens are priced, web searches and other tools in it aren't known.
 - Code execution, hosted containers and image generation tools inside a response: the tokens are priced, the tool's own charge isn't.
 
 ## Not visible at all
@@ -89,7 +99,8 @@ The call appears in AtomicUnit so the gap is visible, with no cost:
 - For services measured with `wrap`: the calls `services.md` lists as not shown, and any other call it doesn't name. Record them with `recordUsage` if the app uses them
 - Clients that aren't wrapped, including a copy made with `withOptions()`: wrap that copy too
 - A streamed call whose stream the app never reads, or a call whose promise nobody awaits. With `wrap`, also a stream read with `getReader()`, `tee()` or `pipeTo()` instead of `for await`
-- OpenAI videos, audio translations, image variations and legacy `completions`. Record them with `recordUsage` if the app uses them
+- A batch whose end the app never asks for: OpenAI's with `batches.retrieve` (`batches.list` doesn't count), Anthropic's with `batches.results`. The client used there must be wrapped, also if another job started the batch
+- OpenAI videos, realtime sessions and legacy `completions`. Record them with `recordUsage` if the app uses them
 - Anthropic's and OpenAI's own packages for Amazon Bedrock, Google Cloud and Azure: usage is recorded if the client has the same shape, but not priced until the owner adds prices
 - Models of the AI SDK that don't come from a wrapped provider, including a model named as text unless the default provider is wrapped, and realtime models. Video appears only with some versions, as not measured: don't rely on it
 - A Replicate prediction the app starts and never asks about again

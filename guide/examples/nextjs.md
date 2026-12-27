@@ -7,6 +7,8 @@ For the Node.js runtime. The SDK doesn't run on the Edge runtime: a route with `
 import { after } from "next/server";
 import { createAtomicUnit } from "@atomicunit/sdk";
 
+// AtomicUnit: measures what this app's AI and other paid services use and cost. Never sends prompts or answers.
+// What is tracked, and where: atomicunit.json. The policy is the owner's choice, made in AtomicUnit.
 export const atomicunit = createAtomicUnit({
   policy: { /* the one you were given */ },
   background: after,
@@ -20,6 +22,7 @@ export const atomicunit = createAtomicUnit({
 import Anthropic from "@anthropic-ai/sdk";
 import { atomicunit } from "./atomicunit";
 
+// AtomicUnit: measures usage and cost. Use this client for every call; one made without it isn't measured.
 export const anthropic = atomicunit.wrapAnthropic(new Anthropic());
 ```
 

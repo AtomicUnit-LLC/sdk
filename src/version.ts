@@ -1,4 +1,4 @@
-export const SDK_VERSION = "0.9.11";
+export const SDK_VERSION = "0.9.12";
 
 /**
  * Where the hosted service lives. With "www": the address without it redirects, and the SDK never follows a redirect,

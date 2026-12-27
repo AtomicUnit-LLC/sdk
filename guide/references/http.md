@@ -13,7 +13,8 @@ Rules, inspecting, discovery and the final report are as in `SKILL.md`; `discove
 3. **Report after each successful call**, next to it, with the provider's usage object exactly as it came and the model the answer names. Two that are easily missed:
    - **OpenAI-style chat streams have no token counts unless the app asks for them.** Add `stream_options={"include_usage": true}` to each such call (see "Streams"), or its cost stays unknown.
    - **A service with no model and no usage object still gets a report**, such as a search, rerank or scraping API, or one that isn't in `services.md`: one `quantities` entry per successful call (see "A service without a model"). Never leave it out because it names no model.
-4. **Keep it maintained:** write `atomicunit.json` as in step 8 of `SKILL.md`, with `"connection": "http"` and each service as `"http"`, and add the project instructions below. The validator is for Node.js and doesn't check this.
+4. **Say why it is there.** Start the module with a comment saying that it reports to AtomicUnit what each paid call used, never prompts or answers, and that `atomicunit.json` lists what is tracked; the Python module needs only that last part added. In each file that reports calls, put one line at the first report: `AtomicUnit: reports what this call used. A call without a report isn't measured.` Otherwise "Comments" in step 4 of `SKILL.md` applies.
+5. **Keep it maintained:** write `atomicunit.json` as in step 8 of `SKILL.md`, with `"connection": "http"` and each service as `"http"`, and add the project instructions below. The validator is for Node.js and doesn't check this.
 
 ## A call
 

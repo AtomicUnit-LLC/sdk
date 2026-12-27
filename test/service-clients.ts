@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { Agent, createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { BedrockRuntimeClient, ConverseCommand } from "@aws-sdk/client-bedrock-runtime";
@@ -14,8 +14,11 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { DetectDocumentTextCommand, TextractClient } from "@aws-sdk/client-textract";
 import Cartesia from "@cartesia/cartesia-js";
 import Cerebras from "@cerebras/cerebras_cloud_sdk";
+import Browserbase from "@browserbasehq/sdk";
 import { BrevoClient } from "@getbrevo/brevo";
 import { Client as GoogleMaps } from "@googlemaps/google-maps-services-js";
+import mapboxClient from "@mapbox/mapbox-sdk";
+import geocoding from "@mapbox/mapbox-sdk/services/geocoding";
 import { OpenRouter } from "@openrouter/sdk";
 import Perplexity from "@perplexity-ai/perplexity_ai";
 import { Pinecone } from "@pinecone-database/pinecone";
@@ -41,6 +44,7 @@ import { ScrapingBeeClient } from "scrapingbee";
 import Telnyx from "telnyx";
 import Together from "together-ai";
 import twilio from "twilio";
+import { TwitterApi } from "twitter-api-v2";
 import { VoyageAIClient } from "voyageai";
 import { afterAll, beforeAll, beforeEach, expect } from "vitest";
 import { accepts } from "./rules.js";
@@ -116,6 +120,14 @@ const mailersend = () => {
   return client;
 };
 const aws = () => ({ region: "us-east-1", endpoint: base, credentials: { accessKeyId: "a", secretAccessKey: "b" }, maxAttempts: 1, requestHandler: new NodeHttpHandler() });
+/** It only knows X's own address, and always asks for https, which the agent overrules. */
+const twitter = () => {
+  const client = new TwitterApi("bearer", { httpAgent: new Agent() as never });
+  const maker = (client as unknown as { _requestMaker: { getHttpRequestArgs(p: { url: string }): { url: URL } } })._requestMaker;
+  const args = maker.getHttpRequestArgs.bind(maker);
+  maker.getHttpRequestArgs = (p) => { const a = args(p); return { ...a, url: new URL(`${a.url.pathname}${a.url.search}`, base) }; };
+  return client;
+};
 const viaOpenAI = () => new OpenAI({ apiKey: "k", baseURL: base, maxRetries: 0 });
 
 export const clients = {
@@ -149,6 +161,9 @@ export const clients = {
   scrapingbee: () => new ScrapingBeeClient("k"),
   deepl: () => new DeepLClient("k", { serverUrl: base, maxRetries: 0 }),
   "google-maps": maps,
+  browserbase: () => new Browserbase({ apiKey: "k", baseURL: base, maxRetries: 0 }),
+  mapbox: () => mapboxClient({ accessToken: `pk.${btoa(JSON.stringify({ u: "me" }))}.x`, origin: base }),
+  x: twitter,
   pinecone: () => new Pinecone({ apiKey: "k", controllerHostUrl: base, maxRetries: 0 }),
   turbopuffer: () => new Turbopuffer({ apiKey: "k", baseURL: base, maxRetries: 0 }),
   twilio: texts,
@@ -222,6 +237,9 @@ export const call: { [K in keyof typeof clients]: (c: ReturnType<(typeof clients
   scrapingbee: (c) => c.htmlApi({ url: "https://x.test" }),
   deepl: (c) => c.translateText("x", null, "de"),
   "google-maps": (c) => c.geocode({ params: { address: "x", key: "k" } }),
+  browserbase: (c) => c.search.web({ query: "x" }),
+  mapbox: (c) => geocoding(c).forwardGeocode({ query: "x" }).send(),
+  x: (c) => c.v2.singleTweet("1"),
   pinecone: (c) => c.index({ host: base }).query({ vector: [1], topK: 1 }),
   turbopuffer: (c) => c.namespace("n").query({ top_k: 1, rank_by: ["id", "asc"] }),
   twilio: (c) => c.messages.create({ to: "+14155550100", from: "+14155550101", body: "x" }),

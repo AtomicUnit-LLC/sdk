@@ -1,5 +1,5 @@
-import type { Attribution } from "../context.js";
 import { METRICS, type PricingConditions, type UsageQuantity } from "../schema.js";
+import { batchEventId, batchesOf, keep } from "./batches.js";
 import { count, isStream, mayHaveBeenBilled, platformOf, tapStream, wrapMethod } from "./observe.js";
 import type { AdapterHost, ObservedUsage, WrapOptions } from "./types.js";
 
@@ -140,16 +140,71 @@ function observeStream(
   );
 }
 
-/** Batch results are fetched separately, possibly by another process, so they are reported as a known gap. */
-function reportGap(resource: unknown, method: string, operation: string, host: AdapterHost): void {
-  wrapMethod(resource, method, host, () => {
-    const context: Attribution = host.context();
-    const at = new Date();
-    const gap = () => host.emit({ provider: "anthropic", modelId: "unknown", operation, usage: [], status: "unknown", reason: "unsupported_endpoint", conditions: {} }, context, at);
+/** The only prompt length at which a Claude price changes. Requests on either side of it are added up apart. */
+const LONG_PROMPT = 100_000;
+
+/** Each result says what its request used. Only those that succeeded are charged. They are added up as the application reads them. */
+function observeBatches(resource: unknown, operation: string, client: unknown, host: AdapterHost, opts: WrapOptions): void {
+  const { startedBy, endedAt, recorded } = batchesOf(host);
+  const nothing = () => {};
+  wrapMethod(resource, "create", host, () => {
+    const context = host.context();
+    return { result: (b) => void (str(obj(b).id) && keep(startedBy, str(obj(b).id)!, context)), error: nothing, raw: nothing };
+  });
+  // results() asks for the batch first, so when it ended is always known by then.
+  wrapMethod(resource, "retrieve", host, () => ({
+    result(b) {
+      const { id, ended_at } = obj(b);
+      const at = new Date(str(ended_at) ?? NaN);
+      if (str(id) && !Number.isNaN(at.getTime())) keep(endedAt, str(id)!, at);
+    },
+    error: nothing,
+    raw: nothing,
+  }));
+  wrapMethod(resource, "results", host, (args) => {
+    const id = str(args[0]);
+    if (!id) return undefined;
+    const context = startedBy.get(id) ?? host.context();
+    const platform = opts.platform ?? platformOf(client, "api.anthropic.com");
     return {
-      result: gap,
-      raw: gap,
-      error: () => {},
+      result(results) {
+        if (!isStream(results)) return;
+        const sums = new Map<string, { first: ObservedUsage; usage: Map<string, number>; requests: number }>();
+        let missing = false;
+        tapStream(results, (line) => {
+          const r = obj(obj(line).result);
+          if (r.type !== "succeeded") return;
+          const m = obj(r.message);
+          if (!m.usage) return void (missing = true);
+          const message = { model: str(m.model), usage: { ...obj(m.usage), service_tier: "batch" }, stopReason: str(m.stop_reason), refusalCategory: str(obj(m.stop_details).category) };
+          for (const o of anthropicUsage(message, undefined, operation, platform)) {
+            const prompt = o.usage.reduce((n, u) => n + (/^input_.*_tokens$/.test(u.metric) ? u.quantity as number : 0), 0);
+            const key = JSON.stringify([o.modelId, o.operation, Object.entries(o.conditions).sort(), prompt > LONG_PROMPT]);
+            let sum = sums.get(key);
+            if (!sum) sums.set(key, (sum = { first: o, usage: new Map(), requests: 0 }));
+            sum.requests++;
+            for (const u of o.usage) sum.usage.set(u.metric, (sum.usage.get(u.metric) ?? 0) + (u.quantity as number));
+          }
+        }, (_err, toTheEnd) => {
+          if (recorded.has(id)) return;
+          const at = endedAt.get(id) ?? new Date();
+          const unknown = (reason: string, eventId: string) =>
+            host.emit({ provider: "anthropic", modelId: "unknown", operation, usage: [], status: "unknown", reason, conditions: { platform }, eventId }, context, at);
+          // A part would count again when the application reads the results once more, and in full.
+          if (!toTheEnd) return unknown("stream_interrupted", `${batchEventId("anthropic", id)}.unread`);
+          keep(recorded, id, true);
+          if (missing) unknown("no_usage_in_response", `${batchEventId("anthropic", id)}.missing`);
+          // Results come in any order, and must get the same ids each time.
+          [...sums].sort(([a], [b]) => (a < b ? -1 : 1)).forEach(([, { first, usage, requests }], n) => host.emit({
+            ...first,
+            usage: [...usage].map(([metric, quantity]) => ({ metric, quantity })),
+            conditions: { ...first.conditions, ...(requests > 1 ? { requests } : {}) },
+            eventId: batchEventId("anthropic", id, n),
+          }, context, at));
+        });
+      },
+      error: nothing,
+      raw: nothing,
     };
   });
 }
@@ -160,7 +215,7 @@ export function instrumentAnthropic(client: unknown, host: AdapterHost, opts: Wr
   const beta = obj(obj(c.beta).messages);
   const ok = observeMessages(c.messages, "messages.create", client, host, opts);
   observeMessages(obj(c.beta).messages, "beta.messages.create", client, host, opts);
-  reportGap(messages.batches, "create", "messages.batches.create", host);
-  reportGap(beta.batches, "create", "beta.messages.batches.create", host);
+  observeBatches(messages.batches, "messages.batches", client, host, opts);
+  observeBatches(beta.batches, "beta.messages.batches", client, host, opts);
   return ok;
 }

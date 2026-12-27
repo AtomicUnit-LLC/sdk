@@ -144,6 +144,156 @@ function googleMaps(client: Obj, host: AdapterHost): boolean {
   return ok;
 }
 
+/** What browsing costs depends on the browser's size, and searches and fetches on how they are done, so that is in the name. */
+function browserbase(client: Obj, host: AdapterHost): boolean {
+  const { sessions } = client;
+  /** Sessions begun here whose end hasn't been seen. The end is recorded once, whoever asks and however often. */
+  const open = new Map<string, string>();
+  const read = (s: Obj): Used | null => {
+    const id = str(s.id) ?? "";
+    const size = open.get(id);
+    const [from, to] = [Date.parse(str(s.startedAt) ?? ""), Date.parse(str(s.endedAt) ?? "")];
+    if (size === undefined || s.status === "RUNNING" || s.status === "PENDING" || Number.isNaN(to)) return null;
+    open.delete(id);
+    // Charged by the millisecond.
+    return to >= from ? { modelId: size, usage: [...metric("browser_minutes", (to - from) / 60_000), ...metric("proxy_bytes", s.proxyBytes)] } : { modelId: size, missing: "no_usage_in_response" };
+  };
+  const ok = observe(sessions, "create", host, (a) => ({
+    provider: "browserbase", operation: "sessions.create", modelId: "session",
+    read(s) {
+      const size = str(s.size) ?? str(obj(obj(a[0]).browserSettings).size);
+      const modelId = `session${size && size !== "regular" ? `-${size}` : ""}`;
+      if (!str(s.id)) return { modelId, missing: "no_usage_in_response" };
+      if (open.size >= 10_000) open.delete(open.keys().next().value!);
+      open.set(str(s.id)!, modelId);
+      return read(s);
+    },
+  }));
+  const gets = observe(sessions, "retrieve", host, (a) => (open.has(str(a[0]) ?? "") ? { provider: "browserbase", operation: "sessions.retrieve", asks: true, read } : null));
+  observe(sessions, "update", host, (a) => (open.has(str(a[0]) ?? "") ? { provider: "browserbase", operation: "sessions.update", asks: true, read } : null));
+  observe(client.search, "web", host, (a) => {
+    const p = obj(a[0]);
+    return { provider: "browserbase", operation: "search.web", modelId: "search", read: (r) => ({ ...requests(), modelId: ["search", str(r.provider) ?? str(p.provider), str(r.mode) ?? str(p.mode)].filter(Boolean).join("-") }) };
+  });
+  observe(client.fetchAPI, "create", host, (a) => {
+    const p = obj(a[0]);
+    return { provider: "browserbase", operation: "fetch.create", modelId: `fetch${p.schema || p.format === "json" ? "-json" : ""}${p.proxies === true ? "-proxies" : ""}`, read: requests };
+  });
+  observe(obj(client.agents).runs, "create", host, () => gap("browserbase", "agents.runs.create", "agent"));
+  return ok && gets;
+}
+
+function mapbox(client: Obj, host: AdapterHost): boolean {
+  // Every service sends its requests through the client it was made with.
+  const sender = typeof client.sendRequest === "function" ? client : client.client;
+  const apis: [RegExp, string][] = [
+    [/^\/geocoding\/v5\//, "geocoding"], [/^\/search\/geocode\/v6\//, "geocoding"], [/^\/directions\/v5\//, "directions"], [/^\/directions-matrix\/v1\//, "matrix"], [/^\/matching\/v5\//, "map-matching"],
+    [/^\/isochrone\/v1\//, "isochrone"], [/^\/optimized-trips\/v1\//, "optimization"], [/^\/v4\/.+\/tilequery\//, "tilequery"], [/^\/styles\/v1\/.+\/static\//, "static-images"],
+  ];
+  return observe(sender, "sendRequest", host, (a) => {
+    const r = obj(a[0]);
+    const path = str(r.path) ?? "";
+    const api = apis.find(([p]) => p.test(path))?.[1];
+    // What is made of an upload is charged by its area, which no answer says.
+    if (!api) return r.method === "POST" && /^\/(uploads\/v1\/:ownerId$|tilesets\/v1\/.+\/publish$)/.test(path) ? gap("mapbox", "send_request", "tilesets") : null;
+    // Results that may be kept have a price of their own.
+    const { permanent } = obj(r.query);
+    const kept = api === "geocoding" && (obj(r.params).mode === "mapbox.places-permanent" || permanent === true || permanent === "true");
+    return {
+      provider: "mapbox", operation: "send_request", modelId: kept ? "geocoding-permanent" : api,
+      read(answer) {
+        if (api !== "matrix") return requests();
+        const body = obj(answer.body);
+        const rows = Array.isArray(body.durations) ? body.durations : body.distances;
+        return { usage: metric("matrix_elements", Array.isArray(rows) ? rows.reduce((n: number, row: unknown) => n + (Array.isArray(row) ? row.length : 0), 0) : 0) };
+      },
+    };
+  });
+}
+
+// --- Social media --------------------------------------------------------------------------------------------------
+
+const LINK = /https?:\/\/\S/i;
+/** X charges for everything in an answer. The path says what its `data` holds. Null: X lists no charge for it. */
+function xCharge(method: string, path: string): string | null {
+  const is = (p: RegExp) => p.test(path);
+  if (is(/^(usage|oauth2?|openapi\.json|compliance|webhooks|account_activity|media\/(upload|subtitles))(\/|$)/) || is(/^(tweets\/search\/(stream\/rules|webhooks)|activity\/subscriptions)(\/|$)/)) return null;
+  if (method !== "GET") return method === "POST" && path === "tweets" ? "posts_created" : "other";
+  if (is(/^users\/[^/]+\/(followers|following)$/)) return "follows_read";
+  if (is(/^(users\/[^/]+\/liked_tweets|tweets\/[^/]+\/liking_users)$/)) return "likes_read";
+  if (is(/^(dm_events(\/[^/]+)?|dm_conversations\/(with\/)?[^/]+\/dm_events)$/)) return "dm_events_read";
+  if (is(/^(users(\/(me|by|search|by\/username\/[^/]+|\d+))?|tweets\/[^/]+\/retweeted_by|lists\/[^/]+\/(members|followers)|spaces\/[^/]+\/buyers)$/)) return "users_read";
+  if (is(/^(tweets(\/\d+)?|tweets\/search\/(recent|all)|tweets\/\d+\/(quote_tweets|retweets)|users\/reposts_of_me|users\/[^/]+\/(tweets|mentions|bookmarks|timelines\/reverse_chronological)|(lists|spaces)\/[^/]+\/tweets)$/)) return "posts_read";
+  return "other";
+}
+
+function x(client: Obj, host: AdapterHost): boolean {
+  /** What was read today, in UTC: X charges once a day for the same post or user. Stays in the app's memory. */
+  let day = "";
+  const today = new Set<string>();
+  const fresh = (kind: string, items: Obj[]): number => {
+    const now = new Date().toISOString().slice(0, 10);
+    if (now !== day) today.clear();
+    day = now;
+    return items.filter((i) => {
+      const key = `${kind}:${str(i.id)}`;
+      if (!str(i.id)) return true;
+      if (today.has(key)) return false;
+      if (today.size < 100_000) today.add(key);
+      return true;
+    }).length;
+  };
+  const watch = (method: string, path: string, body: Obj, operation: string, answerOf: (r: Obj) => Obj, raw = false) => {
+    const kind = xCharge(method, path);
+    if (!kind) return null;
+    if (kind === "other" || path.includes("/stream")) return gap("x", operation, "api-pay-per-use");
+    const call = { provider: "x", operation, modelId: "api-pay-per-use" };
+    if (raw) return { ...call, read: () => unknown("raw_response") };
+    return {
+      ...call,
+      read(r: Obj): Used | null {
+        const a = answerOf(r);
+        if (kind === "posts_created") {
+          const attached = body.media || body.quote_tweet_id || body.quoteTweetId || body.card_uri || body.cardUri;
+          // X makes a link of a bare address too, and only its answer shows that. It also adds one for a picture or a quote.
+          const linked = LINK.test(str(body.text) ?? "") || (!attached && LINK.test(str(obj(a.data).text) ?? ""));
+          return { usage: [{ metric: linked ? "posts_with_url_created" : kind, quantity: 1 }] };
+        }
+        const items = Array.isArray(a.data) ? arr(a.data) : a.data ? [obj(a.data)] : [];
+        const { tweets, users } = obj(a.includes);
+        const counts: Record<string, number> = { [kind]: fresh(kind, items) };
+        for (const [name, more] of [["posts_read", arr(tweets)], ["users_read", arr(users)]] as const) counts[name] = (counts[name] ?? 0) + fresh(name, more);
+        const usage = Object.entries(counts).flatMap(([name, n]) => metric(name, n));
+        // Nothing found, or everything already read today.
+        return usage.length ? { usage } : null;
+      },
+    };
+  };
+  // twitter-api-v2: all its clients share one sender. Version 1.1 of the API isn't pay-per-use.
+  const { _requestMaker: maker } = client;
+  if (maker) {
+    const path = (p: Obj) => /\/2\/([^?]*)/.exec(str(p.url) ?? "")?.[1];
+    observe(maker, "sendStream", host, (a) => (path(obj(a[0])) ? gap("x", "stream", "api-pay-per-use") : null));
+    return observe(maker, "send", host, (a) => {
+      const p = obj(a[0]);
+      const at = path(p);
+      return at ? watch(str(p.method) ?? "GET", at.replace(/:(\w+)/g, (all, name: string) => String(obj(p.params)[name] ?? all)), obj(p.body), "send", (r) => obj(r.data)) : null;
+    });
+  }
+  // X's own package.
+  if (!client.posts || !client.users) return false;
+  return observe(client, "request", host, (a) => {
+    const options = obj(a[2]);
+    let body: Obj = {};
+    try {
+      body = typeof options.body === "string" ? obj(JSON.parse(options.body)) : {};
+    } catch {
+      // Not JSON: nothing in it is needed.
+    }
+    return watch(str(a[0]) ?? "GET", (str(a[1]) ?? "").replace(/^\/2\//, "").replace(/\?.*$/, ""), body, "request", (r) => r, options.raw === true);
+  });
+}
+
 // --- Vector databases ----------------------------------------------------------------------------------------------
 
 /** Indexes and namespaces can be one per customer, so their names aren't recorded. */
@@ -316,6 +466,6 @@ function polly(client: Obj, host: AdapterHost): boolean {
 }
 
 export const MORE_SERVICES = {
-  voyage, cartesia, replicate, apify, linkup, parallel, scrapingbee, deepl, "google-maps": googleMaps, pinecone, turbopuffer, twilio, telnyx, mailgun, brevo, mailersend,
+  voyage, cartesia, replicate, apify, linkup, parallel, scrapingbee, deepl, "google-maps": googleMaps, browserbase, mapbox, x, pinecone, turbopuffer, twilio, telnyx, mailgun, brevo, mailersend,
   "aws-ses": ses, "aws-textract": textract, "aws-polly": polly,
 };

@@ -136,6 +136,55 @@ describe.each(Object.entries(versions))("@anthropic-ai/sdk %s", (_name, Anthropi
     await s.sdk.flush();
     expect(s.usage()).toHaveLength(1);
   });
+
+  describe.each(["messages", "beta"] as const)("%s batches", (kind) => {
+    const line = (id: string, over: object = {}) => ({ custom_id: `SECRET ${id}`, result: { type: "succeeded", message: message({ usage: usage({ service_tier: "batch" }), ...over }) } });
+    const lines = [
+      line("1"), line("2"), line("long", { usage: usage({ input_tokens: 150_000 }) }), line("other", { model: "claude-haiku-5-5" }),
+      { custom_id: "SECRET 5", result: { type: "errored", error: { type: "error" } } }, { custom_id: "SECRET 6", result: { type: "expired" } },
+    ];
+    const batch = { id: "msgbatch_1", type: "message_batch", processing_status: "ended", ended_at: "2026-12-20T10:00:00Z", results_url: "https://api.anthropic.com/v1/messages/batches/msgbatch_1/results", request_counts: { succeeded: 4 } };
+    const serve = (order = lines) => {
+      const h = harness();
+      const client = h.sdk.wrapAnthropic(new Anthropic({ apiKey: "x", fetch: (async (url: string) => (/results/.test(String(url)) ? new Response(order.map((l) => JSON.stringify(l)).join("\n")) : Response.json(batch))) as typeof fetch }));
+      const batches = (kind === "beta" ? client.beta.messages.batches : client.messages.batches) as typeof client.messages.batches;
+      return { ...h, batches };
+    };
+    const readAll = async (s: ReturnType<typeof serve>) => { let n = 0; for await (const _ of await s.batches.results("msgbatch_1")) n++; return n; };
+
+    it("adds up what succeeded, once, for whoever started it", async () => {
+      const s = serve();
+      await s.sdk.withContext({ accountId: "firm_1" }, () => s.batches.create({ requests: [] }));
+      expect(await readAll(s)).toBe(6);
+      expect(await readAll(s)).toBe(6);
+      await s.sdk.flush();
+      expect(s.usage()).toHaveLength(3);
+      for (const e of s.usage()) expect(e).toMatchObject({ account_id: "firm_1", occurred_at: "2026-12-20T10:00:00.000Z", usage_status: "complete", conditions: { service_tier: "batch", platform: "first_party" } });
+      const two = s.usage().find((e) => e.conditions?.requests === 2)!;
+      expect(two.model_id).toBe(MODEL);
+      expect(metrics(two)).toEqual({ input_uncached_tokens: 200, input_cache_read_tokens: 6_000, input_cache_write_5m_tokens: 1_000, input_cache_write_1h_tokens: 400, output_tokens: 40 });
+      expect(s.requests[0]!.body).not.toMatch(/SECRET/);
+    });
+
+    it("gives the same ids in another process, whatever the order", async () => {
+      const [a, b] = [serve(), serve([...lines].reverse())];
+      await Promise.all([readAll(a), readAll(b)]);
+      await Promise.all([a.sdk.flush(), b.sdk.flush()]);
+      const seen = (s: typeof a) => Object.fromEntries(s.usage().map((e) => [e.event_id, [e.model_id, e.conditions, metrics(e)]]));
+      expect(Object.keys(seen(a))).toHaveLength(3);
+      expect(seen(b)).toEqual(seen(a));
+    });
+
+    it("shows a gap when the app stops reading, and the whole once it reads on", async () => {
+      const s = serve();
+      for await (const _ of await s.batches.results("msgbatch_1")) break;
+      await s.sdk.flush();
+      expect(s.usage()).toMatchObject([{ usage_status: "unknown", usage_status_reason: "stream_interrupted", usage: [] }]);
+      await readAll(s);
+      await s.sdk.flush();
+      expect(s.usage().filter((e) => e.usage_status === "complete")).toHaveLength(3);
+    });
+  });
 });
 
 describe("Anthropic billing rules", () => {
@@ -208,13 +257,5 @@ describe("Anthropic billing rules", () => {
     expect(res.parsed_output).toEqual({ a: 1 });
     await h.sdk.flush();
     expect(h.usage()).toHaveLength(1);
-  });
-
-  it("reports message batches as a known gap", async () => {
-    const h = harness();
-    const client = h.sdk.wrapAnthropic(new Latest({ apiKey: "x", fetch: (async () => Response.json({ id: "batch_1" })) as typeof fetch }));
-    await client.messages.batches.create({ requests: [] });
-    await h.sdk.flush();
-    expect(h.usage()).toMatchObject([{ usage_status: "unknown", usage_status_reason: "unsupported_endpoint", operation: "messages.batches.create" }]);
   });
 });

@@ -1,3 +1,4 @@
+import { BATCH_EVENT } from "./adapters/batches.js";
 import type { Diagnostics } from "./diagnostics.js";
 import { MAX_BATCH_EVENTS, MAX_BODY_BYTES, POLICY_HEADER, type AtomicUnitEvent, type IngestResponse } from "./schema.js";
 
@@ -222,7 +223,8 @@ export class Transport {
       // A resend carries the same event ids, so the service counts each event once.
       const out = await this.post(body);
       if (out.kind === "ok") {
-        const bad = (Array.isArray(out.body?.results) ? out.body.results : []).filter((r) => r?.status === "rejected" || r?.status === "conflict");
+        // A batch that another process recorded first, for somebody else or in another run, is only a repeat.
+        const bad = (Array.isArray(out.body?.results) ? out.body.results : []).filter((r) => r?.status === "rejected" || (r?.status === "conflict" && !events[r.index ?? -1]?.event_id.startsWith(BATCH_EVENT)));
         diagnostics.delivered += events.length - bad.length;
         diagnostics.rejected += bad.length;
         diagnostics.lastDeliveredAt = new Date().toISOString();

@@ -37,6 +37,7 @@ export const EventSchema = z.discriminatedUnion("event_type", [
     conditions: z.strictObject({
       service_tier: word.optional(), speed: word.optional(), inference_geo: word.optional(),
       platform: z.enum(["first_party", "other"]).optional(), billed: z.enum(["yes", "no", "uncertain"]).optional(),
+      requests: z.number().int().min(2).max(1e9).optional(),
     }).default({}),
   }).refine((e) => e.usage.length > 0 || e.usage_status !== "complete", "complete usage needs at least one metric"),
   z.strictObject({ ...base, event_type: z.literal("cost"), provider, model_id: model.optional(), ...money }),

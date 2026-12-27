@@ -4,7 +4,7 @@ description: Add, change, audit or repair AtomicUnit, AI and software observatio
 license: FSL-1.1-MIT
 compatibility: Node.js 22 or later, server side only. Works with Next.js on the Node runtime, and on Cloudflare Workers with nodejs_compat. Other languages report over HTTP.
 metadata:
-  version: "0.9.11"
+  version: "0.9.12"
 ---
 
 # AtomicUnit integration guide
@@ -89,6 +89,8 @@ import "server-only"; // only if the app already uses this package
 import { after } from "next/server";
 import { createAtomicUnit } from "@atomicunit/sdk";
 
+// AtomicUnit: measures what this app's AI and other paid services use and cost. Never sends prompts or answers.
+// What is tracked, and where: atomicunit.json. The policy is the owner's choice, made in AtomicUnit.
 export const atomicunit = createAtomicUnit({
   policy: { revision: 1, customer: "anonymous", user: "anonymous", feature: "named", agent: "named", activity: "named" },
   background: after,
@@ -115,11 +117,14 @@ The second if something is `anonymous`, or if the app records costs or usage wit
 Wrap each provider client where it is created. This covers `create`, `parse`, `stream` and tool runners, and is all that total costs need:
 
 ```ts
+// AtomicUnit: measures usage and cost. Use these clients for every call; one made without them isn't measured.
 const anthropic = atomicunit.wrapAnthropic(new Anthropic());
 const openai = atomicunit.wrapOpenAI(new OpenAI());
-const groq = atomicunit.wrap("groq", new Groq()); // and 39 more services
+const groq = atomicunit.wrap("groq", new Groq()); // and 42 more services
 const google = atomicunit.wrapAISDK(createGoogleGenerativeAI()); // a provider of the Vercel AI SDK
 ```
+
+**Comments.** Someone who doesn't know AtomicUnit must be able to see why this code is there, and what is lost without it. Put the two lines of step 3 above the client module's `createAtomicUnit`, and one line where clients are wrapped, once for clients created together. Elsewhere comment only what the code doesn't show, such as why a customer is `null`. Don't comment every changed line, follow the project's own style and language, and leave the comments it already has. If a comment already says this, don't add another.
 
 `wrap` takes the service's id and its official client. `references/services.md` has the services, their ids, the calls measured, and those that aren't: other AI models, speech, search and scraping, vector databases, email, text messages, maps, translation and documents. Never also record a wrapped call by hand: it would count twice. If the app already records one of these by hand, replace that with `wrap`, or leave it as it is; never both.
 
@@ -196,7 +201,7 @@ Create or update `atomicunit.json` in the repository root. It says what you foun
 
 ```json
 {
-  "guide_version": "0.9.11",
+  "guide_version": "0.9.12",
   "app": "Acme",
   "policy_revision": 1,
   "client_module": "lib/atomicunit.ts",
@@ -218,7 +223,7 @@ Create or update `atomicunit.json` in the repository root. It says what you foun
     "supabase": "fixed cost",
     "resend": "not tracked: under $1 a month"
   },
-  "unsupported": ["Message batches"],
+  "unsupported": ["OpenAI background responses"],
   "validate": "node node_modules/@atomicunit/sdk/validate-integration.mjs"
 }
 ```

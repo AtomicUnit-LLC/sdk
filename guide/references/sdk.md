@@ -1,6 +1,6 @@
 # SDK reference
 
-`@atomicunit/sdk` 0.9.11. Server only. ES module, usable from CommonJS on Node 22.12 or later.
+`@atomicunit/sdk` 0.9.12. Server only. ES module, usable from CommonJS on Node 22.12 or later.
 
 ## createAtomicUnit(options?)
 
@@ -29,7 +29,7 @@ No method here throws or rejects because of AtomicUnit. Errors from your own fun
 
 - `wrapAnthropic(client, { platform? })` for `@anthropic-ai/sdk`
 - `wrapOpenAI(client, { platform? })` for `openai`
-- `wrap(service, client)` for another service's official client, such as `wrap("google", new GoogleGenAI({ apiKey }))`. The service is one of `google`, `groq`, `mistral`, `cohere`, `aws-bedrock`, `deepgram`, `assemblyai`, `elevenlabs`, `tavily`, `exa`, `firecrawl`, `resend`, `sendgrid`, `postmark`, `openrouter`, `together`, `fireworks`, `deepseek`, `xai`, `perplexity`, `cerebras`, `voyage`, `cartesia`, `replicate`, `apify`, `linkup`, `parallel`, `scrapingbee`, `deepl`, `google-maps`, `pinecone`, `turbopuffer`, `twilio`, `telnyx`, `mailgun`, `brevo`, `mailersend`, `aws-ses`, `aws-textract`, `aws-polly`. For a service called with the `openai` package pointed at its address, pass that client. See `services.md`
+- `wrap(service, client)` for another service's official client, such as `wrap("google", new GoogleGenAI({ apiKey }))`. The service is one of `google`, `groq`, `mistral`, `cohere`, `aws-bedrock`, `deepgram`, `assemblyai`, `elevenlabs`, `tavily`, `exa`, `firecrawl`, `resend`, `sendgrid`, `postmark`, `openrouter`, `together`, `fireworks`, `deepseek`, `xai`, `perplexity`, `cerebras`, `voyage`, `cartesia`, `replicate`, `apify`, `linkup`, `parallel`, `scrapingbee`, `deepl`, `google-maps`, `pinecone`, `turbopuffer`, `twilio`, `telnyx`, `mailgun`, `brevo`, `mailersend`, `aws-ses`, `aws-textract`, `aws-polly`, `browserbase`, `mapbox`, `x`. For a service called with the `openai` package pointed at its address, pass that client. See `services.md`
 - `wrapAISDK(provider, { platform? })` for the Vercel AI SDK (`ai` 5 to 7): a provider such as `openai` from `@ai-sdk/openai`, or a single model
 
 `wrapAnthropic`, `wrapOpenAI` and `wrap` return the same client object. `wrapAISDK` returns a stand-in for a provider, to use in its place: calls made with the original aren't recorded. Given a single model, it returns that model. Wrapping twice has no effect. If another `createAtomicUnit` already wrapped the client, that one keeps recording and the second reports `already_wrapped`. A client `wrap` doesn't recognize is left as it is and reported as `adapter_unsupported`. Anthropic's and OpenAI's list prices apply only when the client talks to the provider's own address. If it goes through an address that passes calls on at list price, set `platform: "first_party"`.
@@ -78,7 +78,7 @@ Like real sending, it happens within a second or so, or at `flush()`. No costs a
 
 The policy is applied before anything is queued, and again by the service when it arrives.
 
-- Always: an event id, the time, the environment, provider, model id, operation name, quantities, the provider's service tier, speed and region, amounts with currency and source id, and a random execution id that ties costs of one run together. With each batch, the SDK version and the policy.
+- Always: an event id (random, or for a batch the provider's id of it), the time, the environment, provider, model id, operation name, quantities, the provider's service tier, speed and region, how many requests a batch had, amounts with currency and source id, and a random execution id that ties costs of one run together. With each batch, the SDK version and the policy.
 - For a dimension that is `named` or `anonymous`: `account_id`, `user_id`, `feature_id`, `agent_id` or `activity_id`; or, when there is none, why: `not_applicable`, `invalid_id`, `readable_id` or `no_customer`.
 - For a dimension that is `named`: its names, each sent once with its id.
 - `parent_execution_id`, which shows what started what, only if both agents and activities are tracked. Whether work completed or failed, only if activities are.

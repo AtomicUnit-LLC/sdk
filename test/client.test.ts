@@ -1,3 +1,4 @@
+import OpenAI from "openai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAtomicUnit } from "../src/index.js";
 import type { ActivityEvent, RecordedEvent } from "../src/schema.js";
@@ -330,6 +331,18 @@ describe("delivery", () => {
     await t.sdk.flush();
     expect(t.events[0]!.environment).toBe("test");
     expect(t.requests[0]!.headers.get("authorization")).toBe(`Bearer ${TEST_KEY}`);
+  });
+
+  it("takes a batch another process recorded first as a repeat, and any other conflict as a problem", async () => {
+    const conflicts = (id: string) => () => Response.json({ results: [{ index: 0, event_id: id, status: "conflict", code: "event_conflict" }] });
+    const batch = harness({}, conflicts("batch.openai.batch_1"));
+    const client = batch.sdk.wrapOpenAI(new OpenAI({ apiKey: "x", fetch: (async () => Response.json({ id: "batch_1", status: "completed", model: "m", usage: { input_tokens: 1, output_tokens: 1 } })) as typeof fetch }));
+    await client.batches.retrieve("batch_1");
+    const own = harness({}, conflicts("mine"));
+    own.sdk.recordUsage({ provider: "acme", modelId: "x", usage: [{ metric: "calls", quantity: 1 }], eventId: "mine" });
+    await Promise.all([batch.sdk.flush(), own.sdk.flush()]);
+    expect(batch.problems).toEqual([]);
+    expect(own.problems).toMatchObject([{ code: "event_rejected" }]);
   });
 
   it("splits large bursts into batches", async () => {

@@ -3,6 +3,10 @@ import { DescribeVoicesCommand, SynthesizeSpeechCommand } from "@aws-sdk/client-
 import { SendEmailCommand as SendEmailV1Command, SESClient } from "@aws-sdk/client-ses";
 import { GetAccountCommand, SendBulkEmailCommand, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { EmailParams, Recipient, Sender } from "mailersend";
+import geocoding from "@mapbox/mapbox-sdk/services/geocoding";
+import matrix from "@mapbox/mapbox-sdk/services/matrix";
+import tokens_ from "@mapbox/mapbox-sdk/services/tokens";
+import { Client as XClient } from "@xdevplatform/xdk";
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 import { chargedUSD, tokens } from "../src/adapters/compatible.js";
@@ -430,4 +434,102 @@ it("counts nothing twice when an index, actor or namespace is opened again after
   answer({ json: { rows: [], performance: {}, billing: { billable_logical_bytes_queried: 1, billable_logical_bytes_returned: 1 } } });
   for (let i = 0; i < 2; i++) await client.namespace("n").query({ top_k: 1, rank_by: ["id", "asc"] });
   expect(await recorded(h)).toHaveLength(2);
+});
+
+describe("browserbase", () => {
+  const session = (over: object = {}) => ({ id: "s1", createdAt: "2026-12-26T10:00:00.000Z", startedAt: "2026-12-26T10:00:00.000Z", updatedAt: "", expiresAt: "", projectId: SECRET, keepAlive: false, proxyBytes: 0, region: "us-east-1", status: "RUNNING", ...over });
+  const over = { status: "COMPLETED", endedAt: "2026-12-26T10:01:30.000Z" };
+
+  it("counts a session once, when its end is seen", async () => {
+    const h = wrapped("browserbase");
+    answer({ json: session() });
+    await h.client.sessions.create({ browserSettings: { size: "large" } });
+    await h.client.sessions.retrieve("s1");
+    await h.client.sessions.update("s1", { status: "REQUEST_RELEASE" });
+    expect(await recorded(h)).toEqual([]);
+    answer({ json: session({ ...over, proxyBytes: 5_000 }) });
+    expect((await h.client.sessions.retrieve("s1")).status).toBe("COMPLETED");
+    await h.client.sessions.retrieve("s1");
+    // Of another process.
+    answer({ json: session({ ...over, id: "s2" }) });
+    await h.client.sessions.retrieve("s2");
+    expect(await recorded(h)).toEqual([{ provider: "browserbase", model: "session-large", status: "complete", browser_minutes: 1.5, proxy_bytes: 5_000 }]);
+  });
+
+  it("counts searches and fetches by what their price depends on, and shows agents as a gap", async () => {
+    const h = wrapped("browserbase");
+    answer({ json: { query: SECRET, requestId: "r", results: [] } });
+    await h.client.search.web({ query: SECRET });
+    await h.client.search.web({ query: SECRET, provider: "exa", mode: "deep" });
+    answer({ json: { id: "f", content: SECRET, contentType: "text/html", encoding: "utf-8", headers: {}, statusCode: 200 } });
+    await h.client.fetchAPI.create({ url: "https://x.test/SECRET", proxies: true });
+    answer({ json: { runId: "r", status: "PENDING", task: SECRET, createdAt: "", updatedAt: "" } });
+    await h.client.agents.runs.create({ task: SECRET });
+    const one = (model: string) => ({ provider: "browserbase", model, status: "complete", api_requests: 1 });
+    expect(await recorded(h)).toEqual([one("search"), one("search-exa-deep"), one("fetch-proxies"), { provider: "browserbase", model: "agent", status: "unknown", reason: "unsupported_endpoint" }]);
+  });
+});
+
+it("mapbox: requests and elements, through every service made with the client", async () => {
+  const h = wrapped("mapbox");
+  answer({ json: { type: "FeatureCollection", features: [{ place_name: SECRET }] } });
+  await geocoding(h.client).forwardGeocode({ query: SECRET }).send();
+  await geocoding(h.client).forwardGeocode({ query: SECRET, mode: "mapbox.places-permanent" }).send();
+  answer({ json: { code: "Ok", durations: [[0, 1, 2], [1, 0, 2]] } });
+  await matrix(h.client).getMatrix({ points: [{ coordinates: [1, 2] }, { coordinates: [2, 2] }, { coordinates: [3, 2] }], sources: [0, 1], profile: "driving" }).send();
+  answer({ json: [] });
+  await tokens_(h.client).listTokens().send();
+  expect(await recorded(h)).toEqual([
+    { provider: "mapbox", model: "geocoding", status: "complete", api_requests: 1 }, { provider: "mapbox", model: "geocoding-permanent", status: "complete", api_requests: 1 },
+    { provider: "mapbox", model: "matrix", status: "complete", matrix_elements: 6 },
+  ]);
+});
+
+describe("x", () => {
+  const post = (id: string) => ({ id, text: SECRET });
+  const row = (used: object) => ({ provider: "x", model: "api-pay-per-use", status: "complete", ...used });
+  const gap = { provider: "x", model: "api-pay-per-use", status: "unknown", reason: "unsupported_endpoint" };
+
+  it("counts everything in an answer, once a day, and each page of a list", async () => {
+    const h = wrapped("x");
+    answer({ json: { data: [post("1"), post("2")], includes: { users: [{ id: "9", name: SECRET, username: "a" }], tweets: [post("3")] }, meta: { result_count: 2, next_token: "n" } } });
+    const found = await h.client.v2.search(SECRET);
+    answer({ json: { data: [post("2"), post("4")], includes: { users: [{ id: "9", name: SECRET, username: "a" }] }, meta: { result_count: 2 } } });
+    await found.fetchNext();
+    await h.client.readOnly.v2.singleTweet("4");
+    answer({ json: { data: [{ id: "9" }, { id: "10" }], meta: { result_count: 2 } } });
+    await h.client.v2.followers("7");
+    answer({ json: { meta: { result_count: 0 } } });
+    await h.client.v2.search(SECRET);
+    expect(await recorded(h)).toEqual([row({ posts_read: 3, users_read: 1 }), row({ posts_read: 1 }), row({ follows_read: 2 })]);
+  });
+
+  it("tells posts with a link from those without, and shows other actions as gaps", async () => {
+    const h = wrapped("x");
+    const made = (text: string) => answer({ json: { data: { id: "1", text } } });
+    made(SECRET);
+    await h.client.v2.tweet(SECRET);
+    made(`${SECRET} https://t.co/a`);
+    await h.client.v2.tweet(`${SECRET} https://x.test`);
+    await h.client.v2.tweet(`${SECRET} example.com`);
+    await h.client.v2.tweet(SECRET, { media: { media_ids: ["1"] } });
+    answer({ json: { data: { liked: true } } });
+    await h.client.v2.like("7", "1");
+    answer({ json: {} });
+    await h.client.v1.get("account/settings.json");
+    expect(await recorded(h)).toEqual([row({ posts_created: 1 }), row({ posts_with_url_created: 1 }), row({ posts_with_url_created: 1 }), row({ posts_created: 1 }), gap]);
+  });
+
+  it("measures X's own package too", async () => {
+    const h = harness();
+    const client = h.sdk.wrap("x", new XClient({ accessToken: "b", bearerToken: "b", baseUrl: base, retry: false }));
+    answer({ json: { data: [post("1")], includes: { users: [{ id: "9" }] }, meta: { result_count: 1 } } });
+    await client.posts.searchRecent(SECRET);
+    await client.posts.searchRecent(SECRET);
+    answer({ json: { data: { id: "1", text: SECRET } } });
+    await client.posts.create({ text: SECRET });
+    answer({ json: { data: { id: "5", name: SECRET } } });
+    await client.lists.getById("5");
+    expect(await recorded(h)).toEqual([row({ posts_read: 1, users_read: 1 }), row({ posts_created: 1 }), gap]);
+  });
 });
