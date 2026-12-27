@@ -2,6 +2,7 @@ import { METRICS, type PricingConditions, type UsageQuantity } from "../schema.j
 import { batchEventId, batchesOf, keep } from "./batches.js";
 import { count, isStream, mayHaveBeenBilled, platformOf, tapStream, wrapMethod } from "./observe.js";
 import type { AdapterHost, ObservedUsage, WrapOptions } from "./types.js";
+import { onCopies, optionsForCopy } from "./watching.js";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
@@ -217,5 +218,6 @@ export function instrumentAnthropic(client: unknown, host: AdapterHost, opts: Wr
   observeMessages(obj(c.beta).messages, "beta.messages.create", client, host, opts);
   observeBatches(messages.batches, "messages.batches", client, host, opts);
   observeBatches(beta.batches, "beta.messages.batches", client, host, opts);
+  onCopies(client, host, (copy) => instrumentAnthropic(copy, host, optionsForCopy(client, copy, opts)));
   return ok;
 }

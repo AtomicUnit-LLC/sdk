@@ -12,6 +12,10 @@ AtomicUnit now has list prices for the Gemini API, Mistral, Groq, Together, Fire
 
 From 12 January 2027 Google charges for writing to the cache on Gemini 4 models. Its answers don't say how many tokens were written, so the SDK can't record them, and those costs can be too low.
 
+Copies of a wrapped client made with `withOptions()` are now wrapped too, for every client that has it. Their calls weren't recorded, and nothing said so. An app that wraps its copies itself can keep doing so: nothing counts twice. If your app reports such calls by hand, remove that. Totals can go up, because calls that were missing now count.
+
+New diagnostic `call_not_followed`, also printed once: a provider's package answered in a way the SDK can't follow, such as after an update, so the call isn't recorded. Until now that was silent.
+
 The guide asks the coding agent for short comments where it adds AtomicUnit: what it is for, what it never sends, and that a call made without it isn't measured.
 
 ## 0.9.11

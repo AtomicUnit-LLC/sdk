@@ -2,6 +2,7 @@ import { METRICS, type PricingConditions, type UsageQuantity } from "../schema.j
 import { batchEventId, batchesOf, keep } from "./batches.js";
 import { count, isStream, mayHaveBeenBilled, platformOf, tapStream, wrapMethod } from "./observe.js";
 import type { AdapterHost, ObservedUsage, WrapOptions } from "./types.js";
+import { onCopies, optionsForCopy } from "./watching.js";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
@@ -262,5 +263,6 @@ export function instrumentOpenAI(client: unknown, host: AdapterHost, opts: WrapO
   observe(audio.transcriptions, "audio.transcriptions.create", audioTextShape, transcriptStream);
   observe(audio.translations, "audio.translations.create", audioTextShape);
   observeBatches(client, host, opts);
+  onCopies(client, host, (copy) => instrumentOpenAI(copy, host, optionsForCopy(client, copy, opts)));
   return chat || responses;
 }

@@ -39,6 +39,30 @@ describe.each(Object.entries(versions))("openai %s", (_name, OpenAI) => {
     expect(s.requests[0]!.body).not.toMatch(/SECRET/);
   });
 
+  it("records the calls of a copy made with withOptions()", async () => {
+    const s = setup(() => Response.json(chat));
+    await s.client.withOptions({ timeout: 5_000 }).chat.completions.create({ model: "gpt-6-sol", messages });
+    await s.sdk.flush();
+    expect(s.usage()).toMatchObject([{ usage_status: "complete", conditions: { platform: "first_party" } }]);
+  });
+
+  it("says so when the provider's promise is one it can't follow, and leaves the answer alone", async () => {
+    // As if a later version had renamed what the SDK follows.
+    const s = setup(() => Response.json(chat));
+    const completions = new OpenAI({ apiKey: "sk-test", fetch: (async () => Response.json(chat)) as typeof fetch }).chat.completions;
+    const create = completions.create.bind(completions) as (...a: unknown[]) => object;
+    const h = harness();
+    const client = { baseURL: "https://api.openai.com/v1", chat: { completions: { create: (...a: unknown[]) => Object.assign(create(...a), { _thenUnwrap: undefined }) } } };
+    h.sdk.wrapOpenAI(client);
+    expect(await client.chat.completions.create({ model: "gpt-6-sol", messages })).toMatchObject({ id: "c1" });
+    await h.sdk.flush();
+    expect(h.events).toEqual([]);
+    expect(h.problems.map((p) => p.code)).toEqual(["call_not_followed"]);
+    expect(h.problems[0]!.message).not.toMatch(/SECRET/);
+    await s.client.chat.completions.create({ model: "gpt-6-sol", messages });
+    expect(s.problems).toEqual([]);
+  });
+
   it("splits Responses API cache writes by lifetime and counts only billed searches", async () => {
     const s = setup(() => Response.json(response()));
     const res = await s.client.responses.create({ model: "gpt-6-sol", input: "SECRET" });

@@ -13,6 +13,7 @@ export type DiagnosticCode =
   | "invalid_event"
   | "adapter_unsupported"
   | "adapter_error"
+  | "call_not_followed"
   | "already_wrapped"
   | "flush_timeout"
   | "queue_full"
@@ -45,7 +46,7 @@ export interface DiagnosticsSnapshot {
 /** Problems that mean data is being lost. Printed once each; the rest only reach onDiagnostic. */
 const PRINTED = new Set<DiagnosticCode>([
   "missing_key", "dry_run", "policy_missing", "policy_invalid", "identity_unresolved", "missing_endpoint", "browser_runtime", "no_background_delivery", "environment_mismatch",
-  "adapter_unsupported", "already_wrapped", "flush_timeout", "key_rejected", "event_rejected", "invalid_identifier", "invalid_name", "delivery_failed", "queue_full", "reference_left_out",
+  "adapter_unsupported", "call_not_followed", "already_wrapped", "flush_timeout", "key_rejected", "event_rejected", "invalid_identifier", "invalid_name", "delivery_failed", "queue_full", "reference_left_out",
 ]);
 
 export class Diagnostics {

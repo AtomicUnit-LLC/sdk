@@ -1,7 +1,7 @@
 import type { Attribution } from "../context.js";
 import { METRICS, WORD_PATTERN, type UsageQuantity } from "../schema.js";
 import { count, isStream, mayHaveBeenBilled, tapStream, wrapMethod } from "./observe.js";
-import type { AdapterHost } from "./types.js";
+import type { AdapterHost, WrapOptions } from "./types.js";
 
 /**
  * How a service's client is watched, if it says, in the answer or the request, what a call used. Each call is watched
@@ -111,6 +111,17 @@ export function onCall(target: unknown, name: string, host: AdapterHost, then: (
   Object.defineProperty(holder, name, { value: replaced, writable: true, configurable: true, enumerable: false });
   return true;
 }
+
+/** `withOptions()` gives a new client with methods of its own. Whatever is done to the first is done to each copy, and to copies of those. */
+export function onCopies(client: unknown, host: AdapterHost, instrument: (copy: unknown) => void): void {
+  try {
+    onCall(client, "withOptions", host, instrument);
+  } catch {
+    // A client that can't be changed further is still watched itself.
+  }
+}
+/** The copy may talk to another address, and what the application said of the first address isn't true of that one. */
+export const optionsForCopy = (client: unknown, copy: unknown, opts: WrapOptions): WrapOptions => (obj(client).baseURL === obj(copy).baseURL ? opts : {});
 /** Which client already watches a method or getter, so that wrapping again adds nothing. */
 const DONE = new WeakMap<object, AdapterHost>();
 

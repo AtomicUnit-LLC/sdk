@@ -332,6 +332,7 @@ export function createAtomicUnit(given: AtomicUnitOptions = {}): AtomicUnit {
   const host: AdapterHost = {
     context: mine,
     alreadyWrapped: () => diagnostics.report("already_wrapped", "A provider client was already wrapped by another AtomicUnit client, which keeps recording its costs. This one records none for it. Create one AtomicUnit client and use it everywhere."),
+    notFollowed: (method) => diagnostics.report("call_not_followed", `A provider call (${method}) could not be followed, so its costs are not recorded. The provider's package may be a version this SDK doesn't know. Your application is unaffected.`),
     emit(o, context, at) {
       try {
         send({

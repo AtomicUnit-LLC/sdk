@@ -331,6 +331,18 @@ describe.each(SERVICE_NAMES)("%s", (name) => {
     expect(h.problems.map((p) => p.code)).toEqual(["adapter_unsupported"]);
   });
 
+  it("records a call of a copy made with withOptions() as one of the client itself", async () => {
+    answer({ json: {} });
+    const [plain, copied] = [wrapped(name), wrapped(name)];
+    const client = copied.client as { withOptions?: (o: object) => object };
+    if (typeof client.withOptions !== "function") return;
+    await outcome(plain.client);
+    await outcome(client.withOptions({ timeout: 5_000 }));
+    const expected = await recorded(plain);
+    expect(expected).toHaveLength(1);
+    expect(await recorded(copied)).toEqual(expected);
+  });
+
   it("records once when wrapped twice", async () => {
     const h = wrapped(name);
     expect(h.sdk.wrap(name, h.client as object)).toBe(h.client);

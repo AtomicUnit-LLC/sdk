@@ -54,6 +54,28 @@ describe.each(Object.entries(versions))("@anthropic-ai/sdk %s", (_name, Anthropi
     expect(s.requests[0]!.body).not.toMatch(/SECRET/);
   });
 
+  it("records the calls of copies made with withOptions(), and of their copies, once", async () => {
+    const s = setup(() => Response.json(message()));
+    const copy = s.client.withOptions({ timeout: 5_000 });
+    expect(copy).not.toBe(s.client);
+    expect(copy.timeout).toBe(5_000);
+    // An app that already wraps its copies counts nothing twice.
+    s.sdk.wrapAnthropic(copy);
+    for (const c of [s.client, copy, copy.withOptions({ maxRetries: 0 })]) await c.messages.create(ask);
+    await s.sdk.flush();
+    expect(s.usage().map((e) => [e.usage_status, e.conditions?.platform])).toEqual(Array(3).fill(["complete", "first_party"]));
+    expect(s.problems).toEqual([]);
+  });
+
+  it("doesn't take a copy for another address to be at the first one's prices", async () => {
+    const h = harness();
+    const client = h.sdk.wrapAnthropic(new Anthropic({ apiKey: "sk-ant-test", baseURL: "https://pass.test", fetch: (async () => Response.json(message())) as typeof fetch }), { platform: "first_party" });
+    await client.withOptions({ timeout: 5_000 }).messages.create(ask);
+    await client.withOptions({ baseURL: "https://other.test" }).messages.create(ask);
+    await h.sdk.flush();
+    expect(h.usage().map((e) => e.conditions?.platform)).toEqual(["first_party", "other"]);
+  });
+
   it("keeps withResponse() and asResponse() working", async () => {
     const s = setup(() => Response.json(message(), { headers: { "request-id": "req_9" } }));
     const { data, response, request_id } = await s.client.messages.create(ask).withResponse();

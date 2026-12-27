@@ -22,6 +22,8 @@ export interface AdapterHost {
   cost(charge: { provider: string; modelId: string; amount: number }, context: Attribution, occurredAt: Date): void;
   /** Another AtomicUnit client already records this one's costs. */
   alreadyWrapped(): void;
+  /** The provider's client answered in a way that can't be followed, so the call isn't recorded. */
+  notFollowed(method: string): void;
 }
 
 export interface WrapOptions {

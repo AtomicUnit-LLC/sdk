@@ -3,7 +3,7 @@ import { compatible, type Compatible } from "./compatible.js";
 import { count } from "./observe.js";
 import { MORE_SERVICES } from "./more-services.js";
 import type { AdapterHost } from "./types.js";
-import { addresses, arr, gap, lastPart, metric, obj, observe, onGet, recipients, sent, str, unknown, type Call, type Obj, type Used } from "./watching.js";
+import { addresses, arr, gap, lastPart, metric, obj, observe, onCopies, onGet, recipients, sent, str, unknown, type Call, type Obj, type Used } from "./watching.js";
 
 /** The services `wrap` measures. One function each; watching.ts has what they share. */
 
@@ -351,5 +351,7 @@ export type ServiceName = keyof typeof SERVICES;
 export const SERVICE_NAMES = Object.keys(SERVICES) as ServiceName[];
 
 export function instrumentService(service: ServiceName, client: unknown, host: AdapterHost): boolean {
-  return Object.hasOwn(SERVICES, service) && SERVICES[service](obj(client), host);
+  if (!Object.hasOwn(SERVICES, service) || !SERVICES[service](obj(client), host)) return false;
+  onCopies(client, host, (copy) => instrumentService(service, copy, host));
+  return true;
 }

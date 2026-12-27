@@ -40,7 +40,7 @@ export function wrapMethod(resource: unknown, method: string, host: AdapterHost,
     let observer: CallObserver | undefined;
     try {
       observer = begin(args);
-      return observer ? observeReturned(returned, observer, typeof args.at(-1) === "function") : returned;
+      return observer ? observeReturned(returned, observer, typeof args.at(-1) === "function", () => host.notFollowed(method)) : returned;
     } catch {
       return returned;
     }
@@ -74,12 +74,14 @@ interface ApiPromise extends PromiseLike<unknown> {
   withResponse?: () => Promise<unknown>;
 }
 
-function observeReturned(returned: unknown, observer: CallObserver, callback: boolean): unknown {
+function observeReturned(returned: unknown, observer: CallObserver, callback: boolean, lost: () => void): unknown {
   const p = returned as PromiseLike<unknown> | null | undefined;
   const safe = guard(observer);
   if (!p || typeof p.then !== "function") {
     // A generator: the call starts when the application reads it.
     if (isStream(returned)) safe.result(returned);
+    // With a callback, the answer goes there.
+    else if (!callback) lost();
     return returned;
   }
   if (callback && Object.getPrototypeOf(p) === Promise.prototype) {
@@ -88,7 +90,7 @@ function observeReturned(returned: unknown, observer: CallObserver, callback: bo
     p.then(safe.result, safe.error);
     return returned;
   }
-  return watch(p, safe.result, safe.error, safe.raw);
+  return watch(p, safe.result, safe.error, safe.raw, lost);
 }
 
 /** A promise from the official provider SDKs: it starts its request at once and reads the answer once, however often `then` is called. */
@@ -117,9 +119,9 @@ export function isEager(p: unknown): p is PromiseLike<unknown> {
  * make Node treat its failure as handled, and hide an error the application forgot about; following it with a promise
  * nobody reads would turn a failure the application handles into one that ends the process. So only the promise the
  * application itself reads is followed. `raw` is for a response the application reads itself. None of the three may
- * throw. Anything but a plain promise or a provider SDK's own is given back untouched, and its end isn't seen.
+ * throw. Anything but a plain promise or a provider SDK's own is given back untouched, and its end isn't seen: `lost` says so.
  */
-export function watch<T extends PromiseLike<unknown>>(p: T, ok: (v: unknown) => void, fail: (e: unknown) => void, raw: () => void): T {
+export function watch<T extends PromiseLike<unknown>>(p: T, ok: (v: unknown) => void, fail: (e: unknown) => void, raw: () => void, lost?: () => void): T {
   if (isProviderPromise(p)) {
     // The provider SDK's own hook for reading a parsed result keeps withResponse(), asResponse() and lazy parsing intact.
     let read = false;
@@ -129,7 +131,7 @@ export function watch<T extends PromiseLike<unknown>>(p: T, ok: (v: unknown) => 
       ok(data);
       return data;
     });
-    if (!isProviderPromise(next)) return p;
+    if (!isProviderPromise(next)) return (lost?.(), p);
     return follow(next as ApiPromise, (e) => failed || ((failed = true), fail(e)), () => read || ((read = true), raw())) as unknown as T;
   }
   if (isResponsePromise(p)) {
@@ -152,6 +154,7 @@ export function watch<T extends PromiseLike<unknown>>(p: T, ok: (v: unknown) => 
       throw e;
     }) as unknown as T;
   }
+  lost?.();
   return p;
 }
 

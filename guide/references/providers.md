@@ -97,7 +97,8 @@ A batch is recorded once, however many processes look at it, at the batch price 
 ## Not visible at all
 
 - For services measured with `wrap`: the calls `services.md` lists as not shown, and any other call it doesn't name. Record them with `recordUsage` if the app uses them
-- Clients that aren't wrapped, including a copy made with `withOptions()`: wrap that copy too
+- Clients that aren't wrapped. A copy made with `withOptions()` after wrapping is wrapped by itself; one made before isn't
+- A call whose answer the SDK can't follow, such as after an update of the provider's package. The SDK reports `call_not_followed`
 - A streamed call whose stream the app never reads, or a call whose promise nobody awaits. With `wrap`, also a stream read with `getReader()`, `tee()` or `pipeTo()` instead of `for await`
 - A batch whose end the app never asks for: OpenAI's with `batches.retrieve` (`batches.list` doesn't count), Anthropic's with `batches.results`. The client used there must be wrapped, also if another job started the batch
 - OpenAI videos, realtime sessions and legacy `completions`. Record them with `recordUsage` if the app uses them
