@@ -3,6 +3,8 @@ import { instrumentAnthropic } from "./adapters/anthropic.js";
 import { instrumentOpenAI } from "./adapters/openai.js";
 import { instrumentService, type ServiceName } from "./adapters/services.js";
 import { instrumentAISDK } from "./adapters/ai-sdk.js";
+import { instrumentClaudeAgent } from "./adapters/claude-agent.js";
+import { instrumentLangChain, type LangChainOptions } from "./adapters/langchain.js";
 import { isEager, watch } from "./adapters/observe.js";
 import type { AdapterHost, WrapOptions } from "./adapters/types.js";
 import { adopt, assign, cleanId, current, derive, deserialize, serialize, storage, type ActivityOptions, type Attribution, type AttributionContext, type SerializedContext } from "./context.js";
@@ -129,6 +131,16 @@ export interface AtomicUnit {
    * A single model works too. Records every request made with its models.
    */
   wrapAISDK<T extends object>(providerOrModel: T, options?: WrapOptions): T;
+  /**
+   * For the Claude Agent SDK: give it `query`, or `startup`, from `@anthropic-ai/claude-agent-sdk`, and use what it
+   * returns instead. Records what each turn used, by model, subagents included.
+   */
+  wrapClaudeAgent<T extends object>(queryOrStartup: T, options?: WrapOptions): T;
+  /**
+   * For LangChain: a chat model or embeddings of `@langchain/openai` or `@langchain/anthropic`. Returns the same model,
+   * and measures the ones `bindTools()` and agents make from it.
+   */
+  wrapLangChain<T extends object>(model: T, options?: LangChainOptions): T;
   /** Sets who the work inside `fn` is for. Use at authenticated request and job boundaries. Creates no activity. */
   withContext<T>(context: AttributionContext, fn: () => T): T;
   /**
@@ -379,6 +391,12 @@ export function createAtomicUnit(given: AtomicUnitOptions = {}): AtomicUnit {
       instrumented(given, "wrapAISDK", () => !!(wrapped = instrumentAISDK(given, host, o)));
       return wrapped ?? given;
     },
+    wrapClaudeAgent(given, o = {}) {
+      let wrapped: typeof given | undefined;
+      instrumented(given, "wrapClaudeAgent", () => !!(wrapped = instrumentClaudeAgent(given, host, o)));
+      return wrapped ?? given;
+    },
+    wrapLangChain: (model, o = {}) => instrumented(model, "wrapLangChain", () => instrumentLangChain(model, host, o)),
     wrap: (service, client) => instrumented(client, `wrap(${JSON.stringify(service)})`, () => instrumentService(service, client, host)),
 
     withContext: (context, fn) => storage.run(enter(mine(), context ?? {}), fn),

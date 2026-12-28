@@ -1,6 +1,6 @@
 # SDK reference
 
-`@atomicunit/sdk` 0.9.12. Server only. ES module, usable from CommonJS on Node 22.12 or later.
+`@atomicunit/sdk` 0.9.13. Server only. ES module, usable from CommonJS on Node 22.12 or later.
 
 ## createAtomicUnit(options?)
 
@@ -31,8 +31,10 @@ No method here throws or rejects because of AtomicUnit. Errors from your own fun
 - `wrapOpenAI(client, { platform? })` for `openai`
 - `wrap(service, client)` for another service's official client, such as `wrap("google", new GoogleGenAI({ apiKey }))`. The service is one of `google`, `groq`, `mistral`, `cohere`, `aws-bedrock`, `deepgram`, `assemblyai`, `elevenlabs`, `tavily`, `exa`, `firecrawl`, `resend`, `sendgrid`, `postmark`, `openrouter`, `together`, `fireworks`, `deepseek`, `xai`, `perplexity`, `cerebras`, `voyage`, `cartesia`, `replicate`, `apify`, `linkup`, `parallel`, `scrapingbee`, `deepl`, `google-maps`, `pinecone`, `turbopuffer`, `twilio`, `telnyx`, `mailgun`, `brevo`, `mailersend`, `aws-ses`, `aws-textract`, `aws-polly`, `browserbase`, `mapbox`, `x`. For a service called with the `openai` package pointed at its address, pass that client. See `services.md`
 - `wrapAISDK(provider, { platform? })` for the Vercel AI SDK (`ai` 5 to 7): a provider such as `openai` from `@ai-sdk/openai`, or a single model
+- `wrapClaudeAgent(query, { platform? })` for `@anthropic-ai/claude-agent-sdk`: its `query` or `startup` function
+- `wrapLangChain(model, { service?, platform? })` for a chat model or embeddings of `@langchain/openai` or `@langchain/anthropic`. `service` is for one pointed at another service with `baseURL`, with an id `wrap` knows
 
-`wrapAnthropic`, `wrapOpenAI` and `wrap` return the same client object. `wrapAISDK` returns a stand-in for a provider, to use in its place: calls made with the original aren't recorded. Given a single model, it returns that model. Wrapping twice has no effect. If another `createAtomicUnit` already wrapped the client, that one keeps recording and the second reports `already_wrapped`. A client `wrap` doesn't recognize is left as it is and reported as `adapter_unsupported`. A copy made with the client's own `withOptions()` is wrapped as well. If a provider's package answers in a way the SDK can't follow, the call works but isn't recorded, and `call_not_followed` is reported. Anthropic's and OpenAI's list prices apply only when the client talks to the provider's own address. If it goes through an address that passes calls on at list price, set `platform: "first_party"`.
+`wrapAnthropic`, `wrapOpenAI`, `wrap` and `wrapLangChain` return the same client or model. `wrapClaudeAgent` returns a stand-in for the function, to use in its place. `wrapAISDK` returns a stand-in for a provider, to use in its place: calls made with the original aren't recorded. Given a single model, it returns that model. Wrapping twice has no effect. If another `createAtomicUnit` already wrapped the client, that one keeps recording and the second reports `already_wrapped`. A client `wrap` doesn't recognize is left as it is and reported as `adapter_unsupported`. A copy made with the client's own `withOptions()` is wrapped as well. If a provider's package answers in a way the SDK can't follow, the call works but isn't recorded, and `call_not_followed` is reported. Anthropic's and OpenAI's list prices apply only when the client talks to the provider's own address. If it goes through an address that passes calls on at list price, set `platform: "first_party"`.
 
 ## Context
 

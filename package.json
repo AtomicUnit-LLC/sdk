@@ -1,6 +1,6 @@
 {
   "name": "@atomicunit/sdk",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "description": "AI and software observation for Node.js apps: what your AI and paid services do, who it is for and what it costs.",
   "license": "FSL-1.1-MIT",
   "homepage": "https://www.atomicunit.io",
@@ -77,6 +77,9 @@
     "@getbrevo/brevo": "6.3.0",
     "@google/genai": "3.10.0",
     "@googlemaps/google-maps-services-js": "3.4.2",
+    "@langchain/anthropic": "1.6.12",
+    "@langchain/core": "1.5.7",
+    "@langchain/openai": "1.9.1",
     "@mapbox/mapbox-sdk": "0.16.2",
     "@mendable/firecrawl-js": "4.60.1",
     "@mistralai/mistralai": "4.2.0",

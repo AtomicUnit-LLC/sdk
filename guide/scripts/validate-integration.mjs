@@ -181,6 +181,25 @@ if (deps.ai && AI_SDK?.tested) {
         : uses.length ? `The AI SDK is used in ${list(uses)}, and nothing is wrapped. Use atomicunit.wrapAISDK(provider) for each provider` : "The AI SDK is installed. If the app calls models with it, use atomicunit.wrapAISDK(provider)");
 }
 
+// LangChain and the Claude Agent SDK make their own clients, so calls through them are missed without a word if nothing is wrapped.
+const byHandAnywhere = using(/\.recordUsage\s*\(/);
+const wrappedOr = (id, wrapper, files, what) => {
+  const wrapped = using(new RegExp(`\\.${wrapper}\\s*\\(`));
+  add(id, wrapped.length ? "pass" : files.length && !byHandAnywhere.length ? "fail" : "unknown",
+    wrapped.length ? `Wrapped in ${list(wrapped)}. Check that every one the app uses comes from there`
+      : files.length ? `${what} is used in ${list(files)}, and nothing is wrapped with atomicunit.${wrapper}, so those calls aren't measured${byHandAnywhere.length ? " unless the app records them by hand" : ""}`
+        : `${what} is installed. If the app calls models with it, use atomicunit.${wrapper}`);
+};
+if (deps["@anthropic-ai/claude-agent-sdk"]) wrappedOr("clients:@anthropic-ai/claude-agent-sdk", "wrapClaudeAgent", using(/["']@anthropic-ai\/claude-agent-sdk["']/).filter((f) => app.some((s) => s.file === f && /\b(query|startup)\b/.test(s.code))), "The Claude Agent SDK");
+if (deps["@langchain/openai"] || deps["@langchain/anthropic"]) wrappedOr("clients:langchain", "wrapLangChain", using(/new\s+(?:Azure)?(?:ChatOpenAI|ChatAnthropic|OpenAIEmbeddings)\s*\(/), "LangChain");
+if (deps.langchain || deps["@langchain/core"]) {
+  // A model named as text is made inside LangChain, out of reach.
+  const named = app.filter((s) => /["']langchain(?:\/[\w/]+)?["']/.test(s.code) && (/\binitChatModel\s*\(/.test(s.code) || /\bmodel\s*:\s*["'`][\w.-]+:[\w./:-]+["'`]/.test(s.code))).map((s) => s.file);
+  if (named.length) add("langchain_named_models", "fail", `LangChain is given a model as text in ${list(named)}, so its calls aren't measured. Create the model, such as new ChatOpenAI({ model }), and wrap it with atomicunit.wrapLangChain`);
+  const others = Object.keys(deps).filter((d) => /^@langchain\/(google|groq|mistralai|aws|cohere|xai|deepseek|openrouter|community|ollama|cerebras|together|fireworks|perplexity)/.test(d));
+  if (others.length) add("langchain_other_models", "unknown", `wrapLangChain doesn't measure models of ${list(others)}. If the app uses them, record their usage_metadata with recordUsage`);
+}
+
 // --- The reporting policy --------------------------------------------------------------------------------------
 const DIMENSIONS = { customer: "accountId", user: "userId", feature: "featureId", agent: "agentId", activity: "activityId" };
 const policyText = module && /\bpolicy\b\s*(?::\s*[A-Za-z][\w.]*\s*=|[:=])\s*\{([^}]*)\}/.exec(module.code)?.[1];
@@ -516,7 +535,7 @@ else {
 // --- Report ----------------------------------------------------------------------------------------------------
 const count = (s) => results.filter((r) => r.status === s).length;
 const totals = { pass: count("pass"), fail: count("fail"), unknown: count("unknown"), skipped: count("skipped") };
-if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.12", dir, totals, results }, null, 2));
+if (flag("--json")) console.log(JSON.stringify({ validator: "0.9.13", dir, totals, results }, null, 2));
 else {
   for (const r of results) console.log(`${r.status.padEnd(8)} ${r.id}: ${r.evidence}`);
   console.log(`\n${totals.pass} passed, ${totals.fail} failed, ${totals.unknown} unknown, ${totals.skipped} skipped.`);

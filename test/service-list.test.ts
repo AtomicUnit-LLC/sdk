@@ -13,7 +13,7 @@ interface Usage { metric: string; unit: string; model_id: string; quantity: stri
 interface Service { id: string; name: string; record: string; packages: string[]; pricing_url?: string; note?: string; cost?: string; usage?: Usage[]; wrap?: { as: string; package: string; tested: string } }
 const root = path.resolve(import.meta.dirname, "..");
 const guide = path.join(root, "guide");
-const SERVICE_LIST = JSON.parse(readFileSync(path.join(guide, "services.json"), "utf8")) as { services: Service[]; frameworks: { package: string; tested: string[] }[] };
+const SERVICE_LIST = JSON.parse(readFileSync(path.join(guide, "services.json"), "utf8")) as { services: Service[]; frameworks: { package: string; tested?: string[] }[] };
 const services = SERVICE_LIST.services;
 
 describe("the service list", () => {
@@ -59,7 +59,8 @@ describe("the service list", () => {
     }
     const ai = SERVICE_LIST.frameworks.find((f) => f.package === "ai")!;
     expect(["ai-5", "ai-6", "ai"].map((k) => lock.packages[`node_modules/${k}`]?.version)).toEqual(ai.tested);
-    expect(providers).toContain(`| \`ai\` (Vercel AI SDK) | ${ai.tested.join(", ")} |`);
+    expect(providers).toContain(`| \`ai\` (Vercel AI SDK) | ${ai.tested!.join(", ")} |`);
+    for (const p of ["@langchain/openai", "@langchain/anthropic"]) expect([lock.packages[`node_modules/${p}`]?.version]).toEqual(SERVICE_LIST.frameworks.find((f) => f.package === p)!.tested);
   });
 
   it("keeps every package the checking script knew before it", () => {
@@ -178,6 +179,24 @@ describe("the checking script", () => {
     const text = `generateText({ model: "openai/gpt-5.5", prompt });`;
     expect(result(text)).toMatchObject({ status: "unknown", evidence: expect.stringContaining("AI_SDK_DEFAULT_PROVIDER") });
     expect(result(`globalThis.AI_SDK_DEFAULT_PROVIDER = atomicunit.wrapAISDK(gateway); ${text}`)).toMatchObject({ status: "pass" });
+  });
+
+  it("checks that LangChain's models and the Claude Agent SDK are wrapped", () => {
+    const chain = (source: string, deps: string[] = []) => check(["@langchain/openai", "@langchain/core", "langchain", ...deps], {}, source);
+    const made = `import { ChatOpenAI } from "@langchain/openai"; const model = new ChatOpenAI({ model: "gpt-5.5" });`;
+    expect(chain(made)("clients:langchain")).toMatchObject({ status: "fail", evidence: expect.stringContaining("aren't measured") });
+    expect(chain(`${made} atomicunit.recordUsage({ provider: "openai", modelId: "m", usage });`)("clients:langchain")).toMatchObject({ status: "unknown" });
+    expect(chain(`${made} atomicunit.wrapLangChain(model);`)("clients:langchain")).toMatchObject({ status: "pass" });
+    expect(chain("")("clients:langchain")).toMatchObject({ status: "unknown" });
+    expect(chain(`import { createAgent } from "langchain"; createAgent({ model: "openai:gpt-5.5" });`)("langchain_named_models")).toMatchObject({ status: "fail" });
+    expect(chain(`import { createAgent } from "langchain"; createAgent({ model });`)("langchain_named_models")).toBeUndefined();
+    expect(chain("", ["@langchain/groq"])("langchain_other_models")).toMatchObject({ status: "unknown", evidence: expect.stringContaining("@langchain/groq") });
+    const agent = (source: string) => check(["@anthropic-ai/claude-agent-sdk"], {}, source)("clients:@anthropic-ai/claude-agent-sdk");
+    const uses = `import { query } from "@anthropic-ai/claude-agent-sdk";`;
+    expect(agent(`${uses} for await (const m of query({ prompt }));`)).toMatchObject({ status: "fail" });
+    expect(agent(`${uses} export const ask = atomicunit.wrapClaudeAgent(query);`)).toMatchObject({ status: "pass" });
+    expect(agent(`import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";`)).toMatchObject({ status: "unknown" });
+    expect(check(["openai"], {}, "")("clients:langchain")).toBeUndefined();
   });
 
   it("reports a metric the list doesn't have for that service", () => {

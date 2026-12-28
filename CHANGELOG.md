@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.13
+
+New `wrapClaudeAgent`, for the Claude Agent SDK. Its calls are made by Claude Code, a program of its own, so none were recorded, also with a wrapped Anthropic client. Each turn is now recorded by model, subagents included, and what a resumed session used before isn't counted again. If your app records its `total_cost_usd` or tokens by hand, remove that when you wrap it, or they count twice.
+
+New `wrapLangChain`, for `ChatOpenAI`, `AzureChatOpenAI`, `ChatAnthropic` and `OpenAIEmbeddings`. LangChain makes its own clients, so its calls weren't recorded, and nothing said so. Models made from a wrapped one with `bindTools()` or by an agent are measured too.
+
+The checking script now fails if an app uses either of them and nothing is wrapped, unless the app records usage by hand, and if LangChain is given a model as text.
+
+The guide says how to measure the OpenAI Agents SDK and Mastra, which need nothing new, and no longer says that AtomicUnit has no list prices for OpenAI's images, transcription and speech.
+
 ## 0.9.12
 
 New with `wrapOpenAI` and `wrapAnthropic`: OpenAI images, transcription, translation, speech of `tts-1` and `tts-1-hd`, and batches, and Anthropic message batches. They were shown as not measured, or for translation not at all. Where OpenAI's answer doesn't say what was used, they still are. A batch is recorded when the app asks for its result, no longer when it starts. If your app reports any of these by hand, remove that, or they count twice. AtomicUnit has OpenAI's list prices for them.

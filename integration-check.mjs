@@ -17,7 +17,8 @@ const dev = json(path.join(root, "package.json")).devDependencies;
 const list = json(path.join(root, "guide/services.json"));
 /** The AI SDK's packages belong together and are tried together. Each other service's package is tried by itself. */
 const aiSdk = Object.keys(dev).filter((p) => p === "ai" || p.startsWith("@ai-sdk/") || p === "@openrouter/ai-sdk-provider");
-const groups = new Map([["ai", aiSdk], ["@anthropic-ai/sdk", ["@anthropic-ai/sdk"]], ["openai", ["openai"]], ["@xdevplatform/xdk", ["@xdevplatform/xdk"]]]);
+const groups = new Map([["ai", aiSdk], ["@anthropic-ai/sdk", ["@anthropic-ai/sdk"]], ["openai", ["openai"]], ["@xdevplatform/xdk", ["@xdevplatform/xdk"]],
+  ["@langchain/openai", ["@langchain/openai", "@langchain/core"]], ["@langchain/anthropic", ["@langchain/anthropic", "@langchain/core"]]]);
 for (const s of list.services) if (s.wrap) groups.set(s.wrap.package, [s.wrap.package]);
 for (const g of groups.keys()) if (only.length && !only.includes(g)) groups.delete(g);
 

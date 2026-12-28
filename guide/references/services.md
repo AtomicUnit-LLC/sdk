@@ -528,3 +528,8 @@ Billed as a monthly plan or for the whole account. The owner enters the bill und
 | Package | What to do |
 |---|---|
 | `ai` (Vercel AI SDK) | Not a service: it calls others. Wrap each provider or model it is given with `atomicunit.wrapAISDK(openai)`, and use what that returns. Each call is recorded under the provider it went to (anthropic, openai, google, ...). See `providers.md`. Don't also record its calls by hand. |
+| `@anthropic-ai/claude-agent-sdk` (Claude Agent SDK) | Runs Claude Code, which makes the calls, so a wrapped Anthropic client doesn't see them. Use what `atomicunit.wrapClaudeAgent(query)` returns instead of `query`. Each turn is recorded under `anthropic`, by model, subagents included. See `providers.md`. Don't also record `total_cost_usd` by hand. |
+| `@langchain/openai` (LangChain with OpenAI) | Makes its own clients. Wrap each model and embeddings once with `atomicunit.wrapLangChain(new ChatOpenAI({ … }))`. Pointed at another service with `baseURL`, name it: `wrapLangChain(model, { service: "deepseek" })`. See `providers.md`. |
+| `@langchain/anthropic` (LangChain with Anthropic) | Makes its own clients. Wrap each model once with `atomicunit.wrapLangChain(new ChatAnthropic({ … }))`. See `providers.md`. |
+| `@openai/agents` (OpenAI Agents SDK) | Uses OpenAI's client. Give it a wrapped one at startup: `setDefaultOpenAIClient(atomicunit.wrapOpenAI(new OpenAI()))`. One simple run was tried with 0.25.0; realtime and voice agents aren't measured. |
+| `@mastra/core` (Mastra) | Give its agents a model of the Vercel AI SDK from a provider wrapped with `atomicunit.wrapAISDK`. One simple run was tried with 1.91.0. A model named as text, such as `openai/gpt-5.5`, isn't measured. |

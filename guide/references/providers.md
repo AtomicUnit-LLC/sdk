@@ -49,6 +49,8 @@ Tested with the official SDKs, using recorded response shapes.
 | `@aws-sdk/client-textract` | 3.1191.0 |
 | `@aws-sdk/client-ses` | 3.1191.0 |
 | `ai` (Vercel AI SDK) | 5.0.300, 6.0.348, 7.1.7 |
+| `@anthropic-ai/claude-agent-sdk` | 0.3.358 |
+| `@langchain/openai`, `@langchain/anthropic` | 1.9.1, 1.6.12 |
 
 Other versions from 0.100 (Anthropic) and 5 (OpenAI) probably work. The validator tells you if yours isn't a tested one.
 
@@ -69,7 +71,11 @@ With `wrapAISDK`, for `ai` 5 to 7: `generateText`, `streamText`, `generateObject
 | AI Gateway, OpenRouter, xAI, Perplexity | The cost each reports, in US dollars. Without one, such as with the owner's own provider keys, tokens. Perplexity's can be an estimate or its list price before discounts |
 | Others | Tokens, under the provider's id: `google`, `google-vertex`, `aws-bedrock`, `mistral`, `groq` and so on |
 
-List prices exist only for Anthropic, OpenAI, the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage, called at their own address, and for X's pay-per-use API. OpenAI's image, transcription and speech models have none, nor do Gemini's searches, video and some embeddings, Cohere's rerankers, or some models of the others. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
+With `wrapClaudeAgent`: every turn of `query` and of a query begun with `startup`, by model, subagents and Claude Code's own helper calls included, once its `result` message is read. In tokens, not with the package's own estimate `total_cost_usd`. One turn can be many requests and is one record for each model. List prices apply when Claude Code uses an API key at Anthropic's own address. With a Claude subscription, a bearer token, Bedrock, Vertex or another address the tokens are recorded without a price.
+
+With `wrapLangChain`: everything `ChatOpenAI`, `AzureChatOpenAI`, `ChatAnthropic` and `OpenAIEmbeddings` call, as in the table above, streams included, and the models that `bindTools()`, `withStructuredOutput()`, `withConfig()` and LangChain's agents make from a wrapped one.
+
+List prices exist only for Anthropic, OpenAI, the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage, called at their own address, and for X's pay-per-use API. OpenAI's images, transcription and speech have them too. Gemini's searches, video and some embeddings have none, nor do Cohere's rerankers, or some models of the others. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
 
 ## Recorded as "not measured"
 
@@ -90,6 +96,8 @@ A batch is recorded once, however many processes look at it, at the batch price 
 
 ## Partly measured
 
+- With `wrapClaudeAgent`, the first turn of a session resumed (`resume`, `continue`) after another process, or an earlier run of this one, went on with it. Claude Code gives totals of the whole session then, so only the main conversation's part is recorded, as `partial` with the reason `resumed_session`: subagents and helper calls of that turn are missing. Later turns are complete.
+- With `wrapClaudeAgent`, a turn the app stops reading, or that is aborted, before its `result`: the input of the calls seen is counted, the output isn't known.
 - An Anthropic or OpenAI stream the app stops reading: the input is counted, the output isn't known.
 - An OpenAI batch: the tokens are priced, web searches and other tools in it aren't known.
 - Code execution, hosted containers and image generation tools inside a response: the tokens are priced, the tool's own charge isn't.
@@ -105,6 +113,8 @@ A batch is recorded once, however many processes look at it, at the batch price 
 - Anthropic's and OpenAI's own packages for Amazon Bedrock, Google Cloud and Azure: usage is recorded if the client has the same shape, but not priced until the owner adds prices
 - Models of the AI SDK that don't come from a wrapped provider, including a model named as text unless the default provider is wrapped, and realtime models. Video appears only with some versions, as not measured: don't rely on it
 - A Replicate prediction the app starts and never asks about again
+- LangChain models that `wrapLangChain` doesn't know, such as Gemini's or Groq's, and models LangChain makes itself from text, as in `initChatModel("openai:…")` or `createAgent({ model: "openai:…" })`. Create the model and wrap it instead
+- Calls the app makes to Claude Code without the package, such as by running `claude -p` itself
 - Other frameworks that call providers without the official SDKs. Use `recordUsage` with the token counts they return, and these metric names: `input_uncached_tokens`, `input_cache_read_tokens`, `input_cache_write_5m_tokens`, `output_tokens`. Each token goes under exactly one name. With OpenAI-style totals, subtract cached tokens from the input first
 - The final request of an app that crashes before sending
 

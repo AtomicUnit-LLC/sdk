@@ -4,7 +4,7 @@ description: Add, change, audit or repair AtomicUnit, AI and software observatio
 license: FSL-1.1-MIT
 compatibility: Node.js 22 or later, server side only. Works with Next.js on the Node runtime, and on Cloudflare Workers with nodejs_compat. Other languages report over HTTP.
 metadata:
-  version: "0.9.12"
+  version: "0.9.13"
 ---
 
 # AtomicUnit integration guide
@@ -67,7 +67,7 @@ If you weren't given a policy, ask the owner to copy the instruction from the Se
 Find, without opening `.env` files:
 
 - the framework, Node version, package manager, tests and hosting;
-- where provider clients are created (`new Anthropic(`, `new OpenAI(`, the packages under "Measured with `wrap`" in `references/services.md`, and models of the Vercel AI SDK, package `ai`), and any wrapper or test double around them;
+- where provider clients are created (`new Anthropic(`, `new OpenAI(`, the packages under "Measured with `wrap`" in `references/services.md`, models of the Vercel AI SDK, package `ai`, of LangChain, `new ChatOpenAI(` and `new ChatAnthropic(`, and `query` of `@anthropic-ai/claude-agent-sdk`), and any wrapper or test double around them;
 - other paid services: search, email, SMS, storage, scraping, vector databases, hosting. Look each one up in `references/services.md`;
 - cron jobs, queues and workers;
 - any existing use of `@atomicunit/sdk`. If there is some, this isn't a new integration.
@@ -140,6 +140,19 @@ export const openai = atomicunit.wrapAISDK(bare);
 
 A model named as text, such as `model: "openai/gpt-5.5"`, goes through the AI Gateway. To measure those, set `globalThis.AI_SDK_DEFAULT_PROVIDER = atomicunit.wrapAISDK(gateway)` once at startup, with `gateway` from `ai`; if the app already sets another default, wrap that one. If the app uses middleware that caches answers, wrap the provider underneath it, not the result, or cached answers are counted as paid. If the app already records the token counts of the AI SDK by hand, replace that in the same change.
 
+**Claude Agent SDK.** It runs Claude Code as a program of its own, so a wrapped Anthropic client sees none of its calls. Wrap its function once and import it from there everywhere:
+
+```ts
+import { query as bare } from "@anthropic-ai/claude-agent-sdk";
+export const query = atomicunit.wrapClaudeAgent(bare);
+```
+
+Each `query()` call belongs to the context it is made in. Don't also record `total_cost_usd`: it is an estimate, and in a resumed session it includes what was spent before.
+
+**LangChain.** It makes clients of its own, so wrap each model where it is created: `atomicunit.wrapLangChain(new ChatOpenAI({ model }))`, and the same for `ChatAnthropic` and `OpenAIEmbeddings`. What `bindTools()` and agents make from it is measured too. A `ChatOpenAI` pointed at another service needs its id: `wrapLangChain(model, { service: "openrouter" })`. A model given as text (`initChatModel`, `createAgent({ model: "openai:…" })`) isn't measured: create it instead.
+
+**OpenAI Agents SDK and Mastra.** Give the first a wrapped client at startup, `setDefaultOpenAIClient(atomicunit.wrapOpenAI(new OpenAI()))`, and Mastra's agents a model of an AI SDK provider wrapped with `wrapAISDK`.
+
 For Tavily, credits are only in the answer if the call sets `includeUsage: true`. Suggest it to the owner: it adds one field to the answer. Without it the call shows as not measured.
 
 For other services, and for calls `wrap` doesn't show at all, follow `references/services.md`: it gives each one's id, whether to use `recordUsage` or `recordCost`, and the metric names, so every app records it the same way. A service it doesn't list: use `recordUsage` when you know the quantity, or `recordCost` when the service tells you the price, under a short lowercase id. Never estimate tokens from text.
@@ -201,7 +214,7 @@ Create or update `atomicunit.json` in the repository root. It says what you foun
 
 ```json
 {
-  "guide_version": "0.9.12",
+  "guide_version": "0.9.13",
   "app": "Acme",
   "policy_revision": 1,
   "client_module": "lib/atomicunit.ts",
