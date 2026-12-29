@@ -75,7 +75,7 @@ With `wrapClaudeAgent`: every turn of `query` and of a query begun with `startup
 
 With `wrapLangChain`: everything `ChatOpenAI`, `AzureChatOpenAI`, `ChatAnthropic` and `OpenAIEmbeddings` call, as in the table above, streams included, and the models that `bindTools()`, `withStructuredOutput()`, `withConfig()` and LangChain's agents make from a wrapped one.
 
-List prices exist only for Anthropic, OpenAI, the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage, called at their own address, and for X's pay-per-use API. OpenAI's images, transcription and speech have them too. Gemini's searches, video and some embeddings have none, nor do Cohere's rerankers, or some models of the others. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
+List prices exist only for Anthropic, OpenAI, the Gemini API, Mistral, Groq, Together, Fireworks, DeepSeek, Cerebras, Cohere and Voyage, called at their own address, and for Tavily, Linkup, ElevenLabs' speech, Amazon Polly, turbopuffer's queries and X's pay-per-use API. OpenAI's images, transcription and speech have them too. Gemini's searches, video and some embeddings have none, nor do Cohere's rerankers, or some models of the others. For everything else the owner adds a price once, except where the service reports what a call cost: Exa, OpenRouter, xAI, Perplexity, Apify and the AI Gateway, and Telnyx for some messages.
 
 ## Recorded as "not measured"
 
