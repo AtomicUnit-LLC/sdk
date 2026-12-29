@@ -163,6 +163,20 @@ for (const { id, name, packages, wrap } of WRAPPABLE) {
   else add(`clients:${packages.includes(wrap.package) ? wrap.package : id}`, byHand.length ? "pass" : "unknown", byHand.length ? `Recorded by hand in ${list(byHand)}. atomicunit.wrap("${id}", client) can do it instead` : `Not wrapped. If the app calls ${name}, use atomicunit.wrap("${id}", client)`);
 }
 
+// A service can also be called by its address, without its package. Nothing measures that by itself. An address alone
+// doesn't prove a paid call, so this asks and never fails.
+const reviewed = json(path.join(dir, "atomicunit.json"))?.services ?? {};
+for (const { id, name, hosts, wrap } of SERVICES.filter((s) => s.hosts && !Object.hasOwn(reviewed, s.id))) {
+  if (results.some((r) => r.id === `clients:${id}` && r.status !== "skipped")) continue;
+  // "*" is anything before the rest, such as a region, but not the service's own site.
+  const address = new RegExp("//(?:" + hosts.map((h) => h.replaceAll(".", "\\.").replace("*", "(?!www|docs)[^\\s\"'/]+")).join("|") + ")(?![\\w.-])");
+  const called = using(address);
+  if (!called.length) continue;
+  const measured = { anthropic: "wrapAnthropic|wrapAISDK|wrapLangChain", openai: "wrapOpenAI|wrapAISDK|wrapLangChain" }[id] ?? "wrapAISDK";
+  if (using(new RegExp(`\\.(?:${measured})\\s*\\(|\\.wrap\\s*\\(\\s*["'\`](?:${wrap?.as ?? id})["'\`]|\\bprovider\\s*:\\s*["'\`]${id}["'\`]`)).length) continue;
+  add(`address:${id}`, "unknown", `${name} is called by its address in ${list(called)}. Calls made without a wrapped client aren't measured: record them as references/services.md says, or list ${id} in atomicunit.json with a reason`);
+}
+
 // The AI SDK calls providers with its own code, so wrapping their official clients doesn't reach it.
 const AI_SDK = SERVICE_LIST?.frameworks.find((f) => f.package === "ai");
 if (deps.ai && AI_SDK?.tested) {

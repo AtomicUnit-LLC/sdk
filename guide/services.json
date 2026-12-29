@@ -1,13 +1,14 @@
 {
   "list_version": 6,
   "checked_on": "2026-12-16",
-  "about": "Paid services AtomicUnit knows, with the id, method and usage names to record each one under. `record`: adapter (the SDK measures it), usage (recordUsage), cost (recordCost), revenue (payments: nothing to record), fixed (nothing in code: the owner enters the bill under Fixed costs). `wrap`: the SDK measures it if the official client is wrapped with wrap(as, client); `record` is then only for calls it doesn't measure, or without that client. No prices here: list prices are in AtomicUnit, and anything else is priced once by the owner. In `wrap`, `calls` are measured, `gaps` appear in AtomicUnit as not measured, and `unseen` don't appear at all: record those by hand if the app uses them. `wrap.package` is `openai` where the service has no client of its own and is called with OpenAI's. A service that isn't listed can still be recorded: pick a short lowercase id and say so in atomicunit.json.",
+  "about": "Paid services AtomicUnit knows, with the id, method and usage names to record each one under. `record`: adapter (the SDK measures it), usage (recordUsage), cost (recordCost), revenue (payments: nothing to record), fixed (nothing in code: the owner enters the bill under Fixed costs). `wrap`: the SDK measures it if the official client is wrapped with wrap(as, client); `record` is then only for calls it doesn't measure, or without that client. No prices here: list prices are in AtomicUnit, and anything else is priced once by the owner. In `wrap`, `calls` are measured, `gaps` appear in AtomicUnit as not measured, and `unseen` don't appear at all: record those by hand if the app uses them. `wrap.package` is `openai` where the service has no client of its own and is called with OpenAI's. `hosts`: addresses that show an app calls the service without its package. A service that isn't listed can still be recorded: pick a short lowercase id and say so in atomicunit.json.",
   "services": [
     {
       "id": "anthropic",
       "name": "Anthropic",
       "category": "AI models",
       "packages": ["@anthropic-ai/sdk", "@anthropic-ai/bedrock-sdk", "@anthropic-ai/vertex-sdk"],
+      "hosts": ["api.anthropic.com"],
       "record": "adapter",
       "pricing_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Wrap the client with wrapAnthropic. Calls through Amazon Bedrock or Google Cloud are measured too, but list prices apply only to Anthropic's own API: the owner adds a price for those. Batches are recorded when the app reads their results. Through the Vercel AI SDK, use wrapAISDK."
@@ -17,6 +18,7 @@
       "name": "OpenAI",
       "category": "AI models",
       "packages": ["openai"],
+      "hosts": ["api.openai.com"],
       "record": "adapter",
       "pricing_url": "https://developers.openai.com/api/docs/pricing",
       "note": "Wrap the client with wrapOpenAI. Images, transcription and speech are measured where the answer says what was used. Batches are recorded when the app retrieves them after they end. One pointed at OpenRouter, DeepSeek, xAI, Fireworks, Together AI or another service on this list is wrapped with wrap and that service's id instead. Through the Vercel AI SDK, use wrapAISDK."
@@ -26,6 +28,7 @@
       "name": "Google Gemini API",
       "category": "AI models",
       "packages": ["@google/genai"],
+      "hosts": ["generativelanguage.googleapis.com"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached and audio tokens, plus those tools returned", "per": "1000000" },
@@ -34,7 +37,7 @@
         { "metric": "output_tokens", "unit": "output token", "model_id": "the model id the response reports", "quantity": "output tokens, plus thinking tokens, minus audio and image tokens", "per": "1000000" },
         { "metric": "output_audio_tokens", "unit": "audio output token", "model_id": "the model id the response reports", "quantity": "output tokens of audio", "per": "1000000" },
         { "metric": "output_image_tokens", "unit": "image output token", "model_id": "the model id the response reports", "quantity": "output tokens of images", "per": "1000000" },
-        { "metric": "search_queries", "unit": "search query", "model_id": "the model id the response reports", "quantity": "Google searches the response lists", "per": "1000" }
+        { "metric": "search_queries", "unit": "search query", "model_id": "the model id the response reports", "quantity": "different Google searches the response lists; 1 at most with Gemini 2.5 and older, which Google charges by the prompt", "per": "1000" }
       ],
       "pricing_url": "https://aistudio.google.com/docs/pricing",
       "note": "Take the counts from the response's usage, never from the text. Each token goes under exactly one metric. From 12 January 2027 Google charges 1.25 times the input price for tokens a Gemini 4 model writes to its cache. Its answers don't say how many, so AtomicUnit counts them as ordinary input and the cost shown can be too low. Don't estimate them.",
@@ -45,6 +48,7 @@
       "name": "Google Vertex AI (Agent Platform)",
       "category": "AI models",
       "packages": [],
+      "hosts": ["aiplatform.googleapis.com", "*-aiplatform.googleapis.com"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id", "quantity": "prompt tokens, minus cached and audio tokens, plus those tools returned", "per": "1000000" },
@@ -53,7 +57,7 @@
         { "metric": "output_tokens", "unit": "output token", "model_id": "the model id", "quantity": "output tokens, plus thinking tokens, minus audio and image tokens", "per": "1000000" },
         { "metric": "output_audio_tokens", "unit": "audio output token", "model_id": "the model id", "quantity": "output tokens of audio", "per": "1000000" },
         { "metric": "output_image_tokens", "unit": "image output token", "model_id": "the model id", "quantity": "output tokens of images", "per": "1000000" },
-        { "metric": "search_queries", "unit": "search query", "model_id": "the model id", "quantity": "Google searches the response lists", "per": "1000" }
+        { "metric": "search_queries", "unit": "search query", "model_id": "the model id", "quantity": "different Google searches the response lists; 1 at most with Gemini 2.5 and older, which Google charges by the prompt", "per": "1000" }
       ],
       "pricing_url": "https://cloud.google.com/model-garden/pricing",
       "note": "Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic. Cache writes of Gemini 4 models: as under google.",
@@ -82,6 +86,7 @@
       "name": "Mistral AI",
       "category": "AI models",
       "packages": ["@mistralai/mistralai"],
+      "hosts": ["api.mistral.ai"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens from the response's usage, minus cached tokens", "per": "1000000" },
@@ -98,6 +103,7 @@
       "name": "Cohere",
       "category": "AI models",
       "packages": ["cohere-ai"],
+      "hosts": ["api.cohere.com", "api.cohere.ai"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id", "quantity": "billed input tokens from the response", "per": "1000000" },
@@ -112,6 +118,7 @@
       "name": "Groq",
       "category": "AI models",
       "packages": ["groq-sdk"],
+      "hosts": ["api.groq.com"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens from the response's usage, minus cached tokens", "per": "1000000" },
@@ -126,6 +133,7 @@
       "name": "OpenRouter",
       "category": "AI models",
       "packages": ["@openrouter/sdk"],
+      "hosts": ["openrouter.ai/api"],
       "record": "cost",
       "cost": "usage.cost from the response, in USD, with the response's id as sourceId",
       "pricing_url": "https://openrouter.ai/pricing",
@@ -137,6 +145,7 @@
       "name": "Together AI",
       "category": "AI models",
       "packages": ["together-ai"],
+      "hosts": ["api.together.ai", "api.together.xyz"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
@@ -152,6 +161,7 @@
       "name": "Fireworks AI",
       "category": "AI models",
       "packages": [],
+      "hosts": ["api.fireworks.ai"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
@@ -167,6 +177,7 @@
       "name": "DeepSeek",
       "category": "AI models",
       "packages": [],
+      "hosts": ["api.deepseek.com"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
@@ -182,6 +193,7 @@
       "name": "Grok (xAI)",
       "category": "AI models",
       "packages": [],
+      "hosts": ["api.x.ai"],
       "record": "cost",
       "cost": "usage.cost_in_usd_ticks from the response, divided by 10,000,000,000, in USD, with the response's id as sourceId",
       "pricing_url": "https://docs.grok.com/developers/models",
@@ -193,6 +205,7 @@
       "name": "Perplexity",
       "category": "AI models",
       "packages": ["@perplexity-ai/perplexity_ai"],
+      "hosts": ["api.perplexity.ai"],
       "record": "cost",
       "cost": "usage.cost.total_cost from the response, in USD, with the response's id as sourceId",
       "estimate": true,
@@ -205,6 +218,7 @@
       "name": "Cerebras",
       "category": "AI models",
       "packages": ["@cerebras/cerebras_cloud_sdk"],
+      "hosts": ["api.cerebras.ai"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the model id the response reports", "quantity": "prompt tokens, minus cached tokens", "per": "1000000" },
@@ -219,6 +233,7 @@
       "name": "Voyage AI",
       "category": "AI models",
       "packages": ["voyageai"],
+      "hosts": ["api.voyageai.com"],
       "record": "usage",
       "usage": [
         { "metric": "input_uncached_tokens", "unit": "input token", "model_id": "the embedding or rerank model", "quantity": "total_tokens from the response's usage", "per": "1000000" }
@@ -231,6 +246,7 @@
       "name": "Vercel AI Gateway",
       "category": "AI models",
       "packages": [],
+      "hosts": ["ai-gateway.vercel.sh"],
       "record": "adapter",
       "pricing_url": "https://vercel.com/docs/ai-gateway/pricing",
       "note": "Measured through the AI SDK, with wrapAISDK. The gateway reports what each call cost. With the owner's own provider keys it doesn't: the tokens are recorded instead, and the owner adds a price."
@@ -240,6 +256,7 @@
       "name": "Replicate",
       "category": "Images, audio and video",
       "packages": ["replicate"],
+      "hosts": ["api.replicate.com"],
       "record": "usage",
       "usage": [
         { "metric": "prediction_seconds", "unit": "second of model time", "model_id": "the model, as owner/name", "quantity": "metrics.predict_time of the finished prediction", "per": "1" }
@@ -253,6 +270,7 @@
       "name": "Deepgram",
       "category": "Speech",
       "packages": ["@deepgram/sdk"],
+      "hosts": ["api.deepgram.com"],
       "record": "usage",
       "usage": [
         { "metric": "audio_seconds", "unit": "second of audio", "model_id": "the model used, such as nova-3", "quantity": "the audio length in seconds from the response's metadata", "per": "60" }
@@ -265,6 +283,7 @@
       "name": "AssemblyAI",
       "category": "Speech",
       "packages": ["assemblyai"],
+      "hosts": ["api.assemblyai.com", "api.eu.assemblyai.com"],
       "record": "usage",
       "usage": [
         { "metric": "audio_seconds", "unit": "second of audio", "model_id": "the speech model used", "quantity": "the audio length in seconds of the finished transcript", "per": "3600" }
@@ -277,6 +296,7 @@
       "name": "ElevenLabs",
       "category": "Speech",
       "packages": ["@elevenlabs/elevenlabs-js", "elevenlabs"],
+      "hosts": ["api.elevenlabs.io"],
       "record": "usage",
       "usage": [
         { "metric": "text_characters", "unit": "character", "model_id": "the voice model used", "quantity": "the characters sent for speech", "per": "1000" }
@@ -289,6 +309,7 @@
       "name": "Cartesia",
       "category": "Speech",
       "packages": ["@cartesia/cartesia-js"],
+      "hosts": ["api.cartesia.ai"],
       "record": "usage",
       "usage": [
         { "metric": "text_characters", "unit": "character", "model_id": "the voice model used, such as sonic-3", "quantity": "characters of the text, counted before the call. Send only how many, never the text", "per": "1000" }
@@ -313,6 +334,7 @@
       "name": "Tavily",
       "category": "Search and scraping",
       "packages": ["@tavily/core", "tavily"],
+      "hosts": ["api.tavily.com"],
       "record": "usage",
       "usage": [
         { "metric": "api_credits", "unit": "API credit", "model_id": "the endpoint and depth, such as search-advanced", "quantity": "usage.credits from the response when the call sets includeUsage: true", "per": "1" }
@@ -326,6 +348,7 @@
       "name": "Exa",
       "category": "Search and scraping",
       "packages": ["exa-js"],
+      "hosts": ["api.exa.ai"],
       "record": "cost",
       "cost": "costDollars.total from the response, in USD, with an id you create for the call as sourceId",
       "pricing_url": "https://exa.ai/pricing",
@@ -337,6 +360,7 @@
       "name": "Firecrawl",
       "category": "Search and scraping",
       "packages": ["@mendable/firecrawl-js"],
+      "hosts": ["api.firecrawl.dev"],
       "record": "usage",
       "usage": [
         { "metric": "api_credits", "unit": "credit", "model_id": "the endpoint, such as scrape or crawl", "quantity": "creditsUsed from the response's metadata", "per": "1" }
@@ -350,6 +374,7 @@
       "name": "Linkup",
       "category": "Search and scraping",
       "packages": ["linkup-sdk"],
+      "hosts": ["api.linkup.so"],
       "record": "usage",
       "usage": [
         { "metric": "api_requests", "unit": "API request", "model_id": "the call and what its price depends on, such as search-standard, search-deep-answer or fetch-js", "quantity": "1 for each successful call", "per": "1" }
@@ -362,6 +387,7 @@
       "name": "Parallel",
       "category": "Search and scraping",
       "packages": ["parallel-web"],
+      "hosts": ["api.parallel.ai"],
       "record": "usage",
       "usage": [
         { "metric": "units", "unit": "unit", "model_id": "the item's name in the response's usage list", "quantity": "the item's count in the response's usage list", "per": "1000" }
@@ -375,6 +401,7 @@
       "name": "ScrapingBee",
       "category": "Search and scraping",
       "packages": ["scrapingbee"],
+      "hosts": ["app.scrapingbee.com/api"],
       "record": "usage",
       "usage": [
         { "metric": "api_credits", "unit": "API credit", "model_id": "the call, such as html-api or google-search", "quantity": "the Spb-cost header of the response", "per": "1" }
@@ -388,6 +415,7 @@
       "name": "Apify",
       "category": "Search and scraping",
       "packages": ["apify-client"],
+      "hosts": ["api.apify.com"],
       "record": "cost",
       "cost": "the finished run's usageTotalUsd, in USD, with the run id as sourceId",
       "pricing_url": "https://apify.com/pricing",
@@ -398,6 +426,7 @@
       "name": "Browserbase",
       "category": "Search and scraping",
       "packages": ["@browserbasehq/sdk", "browserbase"],
+      "hosts": ["api.browserbase.com"],
       "record": "usage",
       "usage": [
         { "metric": "browser_minutes", "unit": "browser minute", "model_id": "session, or session-large and session-xlarge for the bigger browsers", "quantity": "minutes from the session's start to its end", "per": "60" },
@@ -412,6 +441,7 @@
       "name": "Pinecone",
       "category": "Vector databases",
       "packages": ["@pinecone-database/pinecone"],
+      "hosts": ["api.pinecone.io"],
       "record": "usage",
       "usage": [
         { "metric": "read_units", "unit": "read unit", "model_id": "index. Not the index's name, which can be a customer's", "quantity": "usage.readUnits from a query or fetch response", "per": "1000000" },
@@ -427,6 +457,7 @@
       "name": "turbopuffer",
       "category": "Vector databases",
       "packages": ["@turbopuffer/turbopuffer"],
+      "hosts": ["*.turbopuffer.com"],
       "record": "usage",
       "usage": [
         { "metric": "bytes_queried", "unit": "byte of queries", "model_id": "namespace. Not the namespace's name, which can be a customer's", "quantity": "billing.billable_logical_bytes_queried from the response", "per": "1000000000000" },
@@ -442,6 +473,7 @@
       "name": "Resend",
       "category": "Email",
       "packages": ["resend"],
+      "hosts": ["api.resend.com"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
@@ -455,6 +487,7 @@
       "name": "SendGrid",
       "category": "Email",
       "packages": ["@sendgrid/mail"],
+      "hosts": ["api.sendgrid.com", "api.eu.sendgrid.com"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
@@ -467,6 +500,7 @@
       "name": "Postmark",
       "category": "Email",
       "packages": ["postmark"],
+      "hosts": ["api.postmarkapp.com"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "the number of recipients the email was sent to", "per": "1000" }
@@ -480,6 +514,7 @@
       "name": "Mailgun",
       "category": "Email",
       "packages": ["mailgun.js"],
+      "hosts": ["api.mailgun.net", "api.eu.mailgun.net"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" }
@@ -492,6 +527,7 @@
       "name": "Brevo",
       "category": "Email",
       "packages": ["@getbrevo/brevo"],
+      "hosts": ["api.brevo.com"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" },
@@ -506,6 +542,7 @@
       "name": "MailerSend",
       "category": "Email",
       "packages": ["mailersend"],
+      "hosts": ["api.mailersend.com"],
       "record": "usage",
       "usage": [
         { "metric": "emails_sent", "unit": "email", "model_id": "email", "quantity": "recipients of each accepted email: to, cc and bcc", "per": "1000" }
@@ -531,6 +568,7 @@
       "name": "Twilio",
       "category": "Messaging",
       "packages": ["twilio"],
+      "hosts": ["api.twilio.com"],
       "record": "usage",
       "usage": [
         { "metric": "sms_segments", "unit": "SMS segment", "model_id": "sms-<calling code of the recipient>, such as sms-1 or sms-44. Never the number", "quantity": "numSegments of the sent message", "per": "1" },
@@ -546,6 +584,7 @@
       "name": "Telnyx",
       "category": "Messaging",
       "packages": ["telnyx"],
+      "hosts": ["api.telnyx.com"],
       "record": "usage",
       "usage": [
         { "metric": "sms_segments", "unit": "SMS segment", "model_id": "sms-<calling code of the recipient>, such as sms-1 or sms-44. Never the number", "quantity": "data.parts from the response", "per": "1" },
@@ -560,26 +599,29 @@
       "name": "X",
       "category": "Social media",
       "packages": ["twitter-api-v2", "@xdevplatform/xdk"],
+      "hosts": ["api.x.com", "api.twitter.com"],
       "record": "usage",
       "usage": [
         { "metric": "posts_read", "unit": "post read", "model_id": "api-pay-per-use", "quantity": "posts in the response: those in data, and those in includes.tweets", "per": "1000" },
         { "metric": "users_read", "unit": "user profile read", "model_id": "api-pay-per-use", "quantity": "users in the response: those in data, and those in includes.users", "per": "1000" },
         { "metric": "follows_read", "unit": "follower or following read", "model_id": "api-pay-per-use", "quantity": "accounts returned by a followers or following request", "per": "1000" },
         { "metric": "likes_read", "unit": "like read", "model_id": "api-pay-per-use", "quantity": "likes in the response", "per": "1000" },
+        { "metric": "media_read", "unit": "picture or video read", "model_id": "api-pay-per-use", "quantity": "media in includes.media, which a request gets by asking for attachments.media_keys", "per": "1000" },
         { "metric": "dm_events_read", "unit": "direct message event read", "model_id": "api-pay-per-use", "quantity": "events in the response", "per": "1000" },
         { "metric": "owned_reads", "unit": "read of your own data", "model_id": "api-pay-per-use", "quantity": "everything returned by a request X counts as an Owned Read, instead of the metrics above", "per": "1000" },
         { "metric": "posts_created", "unit": "post created", "model_id": "api-pay-per-use", "quantity": "1 for each post without a link", "per": "1" },
         { "metric": "posts_with_url_created", "unit": "post with a link created", "model_id": "api-pay-per-use", "quantity": "1 for each post whose text has a link", "per": "1" }
       ],
       "pricing_url": "https://docs.x.com/x-api/getting-started/pricing",
-      "note": "Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.",
-      "wrap": { "as": "x", "package": "twitter-api-v2", "tested": "1.31.0", "calls": "Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk`", "counts": "Everything in an answer, by kind. A post or user read again on the same UTC day isn't counted again, as far as this process knows", "metrics": ["posts_read", "users_read", "follows_read", "likes_read", "dm_events_read", "posts_created", "posts_with_url_created"], "gaps": "Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages", "unseen": "Version 1.1 of the API, and events sent to a webhook" }
+      "note": "Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post, user or media on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.",
+      "wrap": { "as": "x", "package": "twitter-api-v2", "tested": "1.31.0", "calls": "Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk`", "counts": "Everything in an answer, by kind. A post, user or media read again on the same UTC day isn't counted again, as far as this process knows", "metrics": ["posts_read", "users_read", "follows_read", "likes_read", "dm_events_read", "media_read", "posts_created", "posts_with_url_created"], "gaps": "Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages", "unseen": "Version 1.1 of the API, and events sent to a webhook" }
     },
     {
       "id": "google-maps",
       "name": "Google Maps Platform",
       "category": "Maps",
       "packages": ["@googlemaps/google-maps-services-js"],
+      "hosts": ["maps.googleapis.com", "places.googleapis.com", "routes.googleapis.com"],
       "record": "usage",
       "usage": [
         { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding or places-text-search", "quantity": "1 per request", "per": "1000" },
@@ -593,6 +635,7 @@
       "name": "Mapbox",
       "category": "Maps",
       "packages": ["@mapbox/mapbox-sdk"],
+      "hosts": ["api.mapbox.com"],
       "record": "usage",
       "usage": [
         { "metric": "api_requests", "unit": "request", "model_id": "the API called, such as geocoding, geocoding-permanent or directions", "quantity": "1 per request", "per": "1000" },
@@ -606,6 +649,7 @@
       "name": "DeepL",
       "category": "Translation and documents",
       "packages": ["deepl-node"],
+      "hosts": ["api.deepl.com", "api-free.deepl.com"],
       "record": "usage",
       "usage": [
         { "metric": "text_characters", "unit": "character", "model_id": "translate or translate-document", "quantity": "billedCharacters from the result", "per": "1000000" }

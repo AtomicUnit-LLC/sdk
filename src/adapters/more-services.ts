@@ -228,7 +228,7 @@ function xCharge(method: string, path: string): string | null {
 }
 
 function x(client: Obj, host: AdapterHost): boolean {
-  /** What was read today, in UTC: X charges once a day for the same post or user. Stays in the app's memory. */
+  /** What was read today, in UTC: X charges once a day for the same post, user or media. Stays in the app's memory. */
   let day = "";
   const today = new Set<string>();
   const fresh = (kind: string, items: Obj[]): number => {
@@ -260,9 +260,11 @@ function x(client: Obj, host: AdapterHost): boolean {
           return { usage: [{ metric: linked ? "posts_with_url_created" : kind, quantity: 1 }] };
         }
         const items = Array.isArray(a.data) ? arr(a.data) : a.data ? [obj(a.data)] : [];
-        const { tweets, users } = obj(a.includes);
+        const { tweets, users, media } = obj(a.includes);
         const counts: Record<string, number> = { [kind]: fresh(kind, items) };
-        for (const [name, more] of [["posts_read", arr(tweets)], ["users_read", arr(users)]] as const) counts[name] = (counts[name] ?? 0) + fresh(name, more);
+        // X charges for media since December 2026. They have a key where the others have an id.
+        const pictures = arr(media).map((m) => ({ id: str(m.media_key) ?? str(m.mediaKey) }));
+        for (const [name, more] of [["posts_read", arr(tweets)], ["users_read", arr(users)], ["media_read", pictures]] as const) counts[name] = (counts[name] ?? 0) + fresh(name, more);
         const usage = Object.entries(counts).flatMap(([name, n]) => metric(name, n));
         // Nothing found, or everything already read today.
         return usage.length ? { usage } : null;

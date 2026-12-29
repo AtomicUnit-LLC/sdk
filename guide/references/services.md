@@ -63,7 +63,7 @@ Wrap the official client where it is created, such as `atomicunit.wrap("groq", n
 | Amazon SES | `aws-ses` | `wrap("aws-ses", client)` | `@aws-sdk/client-sesv2` | Single and bulk emails, with `@aws-sdk/client-sesv2` and `@aws-sdk/client-ses` | Recipients: to, cc and bcc. Only how many. Not the size of attachments | Raw messages whose recipients are only in their headers | — |
 | Twilio | `twilio` | `wrap("twilio", client)` | `twilio` | `messages.create`, with a promise or a callback | SMS segments, picture and WhatsApp messages, by calling code, such as `sms-44`. Never the number or the text | Calls, and SMS sent through a Messaging Service, whose segments aren't known yet | Verify, Lookup and everything else |
 | Telnyx | `telnyx` | `wrap("telnyx", client)` | `telnyx` | `messages.send` | Its cost if it gives one in US dollars. Else SMS segments and picture messages, by calling code. Never the number or the text | Answers without a cost or segments | Calls, Verify, WhatsApp, group messages, and its other ways to send, such as `sendLongCode` |
-| X | `x` | `wrap("x", client)` | `twitter-api-v2` | Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk` | Everything in an answer, by kind. A post or user read again on the same UTC day isn't counted again, as far as this process knows | Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages | Version 1.1 of the API, and events sent to a webhook |
+| X | `x` | `wrap("x", client)` | `twitter-api-v2` | Reading posts, users, followers, likes and direct messages, and creating posts, with `twitter-api-v2` and `@xdevplatform/xdk` | Everything in an answer, by kind. A post, user or media read again on the same UTC day isn't counted again, as far as this process knows | Streams, lists, spaces, communities, trends, counts, and every other action X charges for, such as likes, follows, deleting and direct messages | Version 1.1 of the API, and events sent to a webhook |
 | Google Maps Platform | `google-maps` | `wrap("google-maps", client)` | `@googlemaps/google-maps-services-js` | Geocoding, directions, places, roads, elevation, time zone, geolocation, distance matrix | Requests, and elements of a matrix. Refused requests aren't counted | — | Maps shown in the browser. Which fields of a place were asked for isn't recorded, though it can change the price |
 | Mapbox | `mapbox` | `wrap("mapbox", client)` | `@mapbox/mapbox-sdk` | Geocoding, directions, matrix, map matching, isochrone, optimization, tilequery and static images. Wrap the base client, and make each service with it | Requests, and elements of a matrix | Uploads and published tilesets | Maps shown in the browser or an app, a service made with its own access token, and managing styles, datasets and tokens |
 | DeepL | `deepl` | `wrap("deepl", client)` | `deepl-node` | `translateText`, `translateDocument` | Characters it says it billed | DeepL Write's `rephraseText` | DeepL Write's `correctText`, and voice |
@@ -85,7 +85,7 @@ Packages: `@google/genai`. [Prices](https://aistudio.google.com/docs/pricing).
 | `output_tokens` | output token | the model id the response reports | output tokens, plus thinking tokens, minus audio and image tokens |
 | `output_audio_tokens` | audio output token | the model id the response reports | output tokens of audio |
 | `output_image_tokens` | image output token | the model id the response reports | output tokens of images |
-| `search_queries` | search query | the model id the response reports | Google searches the response lists |
+| `search_queries` | search query | the model id the response reports | different Google searches the response lists; 1 at most with Gemini 2.5 and older, which Google charges by the prompt |
 
 Take the counts from the response's usage, never from the text. Each token goes under exactly one metric. From 12 January 2027 Google charges 1.25 times the input price for tokens a Gemini 4 model writes to its cache. Its answers don't say how many, so AtomicUnit counts them as ordinary input and the cost shown can be too low. Don't estimate them.
 
@@ -101,7 +101,7 @@ Take the counts from the response's usage, never from the text. Each token goes 
 | `output_tokens` | output token | the model id | output tokens, plus thinking tokens, minus audio and image tokens |
 | `output_audio_tokens` | audio output token | the model id | output tokens of audio |
 | `output_image_tokens` | image output token | the model id | output tokens of images |
-| `search_queries` | search query | the model id | Google searches the response lists |
+| `search_queries` | search query | the model id | different Google searches the response lists; 1 at most with Gemini 2.5 and older, which Google charges by the prompt |
 
 Google now calls it Gemini Enterprise Agent Platform. Claude on Vertex through @anthropic-ai/vertex-sdk is wrapped with wrapAnthropic instead, and recorded as anthropic. Cache writes of Gemini 4 models: as under google.
 
@@ -442,12 +442,13 @@ Packages: `twitter-api-v2`, `@xdevplatform/xdk`. [Prices](https://docs.x.com/x-a
 | `users_read` | user profile read | api-pay-per-use | users in the response: those in data, and those in includes.users |
 | `follows_read` | follower or following read | api-pay-per-use | accounts returned by a followers or following request |
 | `likes_read` | like read | api-pay-per-use | likes in the response |
+| `media_read` | picture or video read | api-pay-per-use | media in includes.media, which a request gets by asking for attachments.media_keys |
 | `dm_events_read` | direct message event read | api-pay-per-use | events in the response |
 | `owned_reads` | read of your own data | api-pay-per-use | everything returned by a request X counts as an Owned Read, instead of the metrics above |
 | `posts_created` | post created | api-pay-per-use | 1 for each post without a link |
 | `posts_with_url_created` | post with a link created | api-pay-per-use | 1 for each post whose text has a link |
 
-Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post or user on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.
+Formerly Twitter. The modelId is the plan: api-pay-per-use has list prices; for an Enterprise contract use api-enterprise, and the owner adds its price. X charges for everything in a response, so one call can have several metrics. It doesn't charge again for the same post, user or media on the same UTC day: leave those out if the app already knows it read them that day, otherwise count them. Owned Reads are the app owner's own account only; X's page lists the requests. A wrapped client can't tell whose account it is or which plan it has: it counts Owned Reads as ordinary ones, at a higher price, and always uses api-pay-per-use. For an app that mostly reads its owner's own account, or one with an Enterprise contract, record by hand instead of wrapping. For anything else X charges for, choose a metric name, and the owner adds its price.
 
 ### Google Maps Platform: `google-maps`
 

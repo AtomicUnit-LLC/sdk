@@ -8,6 +8,14 @@ New `wrapLangChain`, for `ChatOpenAI`, `AzureChatOpenAI`, `ChatAnthropic` and `O
 
 The checking script now fails if an app uses either of them and nothing is wrapped, unless the app records usage by hand, and if LangChain is given a model as text.
 
+Google searches made by Gemini are counted as Google charges them: repeated and empty ones no longer count, and with Gemini 2.5 and older a prompt that searched counts once. Counts can go down. Google's answers don't list every search it charges for, so the count can still be too low; the guide says so now.
+
+The checking script now notices services called by their address, without their package, such as with `fetch`. Those calls aren't measured, and nothing said so. It asks about them, and doesn't fail: record them by hand, or list the service in `atomicunit.json` with a reason.
+
+Pictures and videos that come with posts read from X are counted, as `media_read`. X charges for each, once a day, if a request asks for `attachments.media_keys`. They weren't counted, so those costs were too low. Totals can go up.
+
+AtomicUnit now has list prices for Tavily, Linkup, ElevenLabs, Amazon Polly and turbopuffer's queries too, so these no longer need a price from you, unless you pay something else.
+
 The guide says how to measure the OpenAI Agents SDK and Mastra, which need nothing new, and no longer says that AtomicUnit has no list prices for OpenAI's images, transcription and speech.
 
 ## 0.9.12

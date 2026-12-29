@@ -100,6 +100,7 @@ A batch is recorded once, however many processes look at it, at the batch price 
 - With `wrapClaudeAgent`, a turn the app stops reading, or that is aborted, before its `result`: the input of the calls seen is counted, the output isn't known.
 - An Anthropic or OpenAI stream the app stops reading: the input is counted, the output isn't known.
 - An OpenAI batch: the tokens are priced, web searches and other tools in it aren't known.
+- Google searches of Gemini 3 and later: the answer lists only those behind a source it cites, and Google also charges for the others. The count can be too low.
 - Code execution, hosted containers and image generation tools inside a response: the tokens are priced, the tool's own charge isn't.
 
 ## Not visible at all

@@ -116,7 +116,7 @@ function languageUsage(provider: string, requested: string, platform: PricingCon
     const own = Object.values(metadata).map(obj).find((m) => m.usageMetadata);
     const usageMetadata = own?.usageMetadata ?? (raw.promptTokenCount !== undefined ? raw : undefined);
     if (usageMetadata) {
-      const g = geminiUsage({ usageMetadata, candidates: [{ groundingMetadata: own?.groundingMetadata }] });
+      const g = geminiUsage({ usageMetadata, modelVersion: modelId, candidates: [{ groundingMetadata: own?.groundingMetadata }] });
       if (g.tier && WORD_PATTERN.test(g.tier)) conditions.service_tier = g.tier;
       return [draft(g.usage ?? [], g.missing)];
     }

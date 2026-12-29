@@ -12,6 +12,16 @@ import { addresses, arr, gap, lastPart, metric, obj, observe, onCopies, onGet, r
 const ofModality = (details: unknown, modality: string): number => arr(details).filter((d) => d.modality === modality).reduce((n, d) => n + count(d.tokenCount), 0);
 
 /**
+ * Google charges for each different search that isn't empty, and up to Gemini 2.5 for a prompt that searched, however
+ * often. The answer lists only searches behind a source it cites, so there can have been more (Google's docs, 2026-12-29).
+ */
+function googleSearches(answer: Obj, modelId: string | undefined): number {
+  const queries = arr(answer.candidates).flatMap((c) => { const q = obj(c.groundingMetadata).webSearchQueries; return Array.isArray(q) ? (q as unknown[]) : []; });
+  const different = new Set(queries.filter((q) => typeof q === "string" && q.trim())).size;
+  return /^gemini-[12][.-]/.test(modelId ?? "") ? Math.min(1, different) : different;
+}
+
+/**
  * Gemini: cached tokens are part of the prompt; what tools return and the model's thinking are counted apart, and are
  * charged as input and output. Audio has its own price, and so have generated images.
  */
@@ -25,7 +35,7 @@ export function geminiUsage(answer: Obj): Used {
   const image = ofModality(u.candidatesTokensDetails, "IMAGE");
   const speech = ofModality(u.candidatesTokensDetails, "AUDIO");
   const output = count(u.candidatesTokenCount) + count(u.thoughtsTokenCount) - image - speech;
-  const searches = arr(answer.candidates).reduce((n, c) => n + (Array.isArray(obj(c.groundingMetadata).webSearchQueries) ? (obj(c.groundingMetadata).webSearchQueries as unknown[]).length : 0), 0);
+  const searches = googleSearches(answer, modelId);
   return {
     modelId, tier: str(u.serviceTier),
     usage: [

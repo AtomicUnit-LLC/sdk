@@ -10,7 +10,7 @@ import { servicesMarkdown } from "../scripts/services.mjs";
 
 /** The list of services in the guide, and the checking script that reads it. Needs the package built. */
 interface Usage { metric: string; unit: string; model_id: string; quantity: string; per: string }
-interface Service { id: string; name: string; record: string; packages: string[]; pricing_url?: string; note?: string; cost?: string; usage?: Usage[]; wrap?: { as: string; package: string; tested: string } }
+interface Service { id: string; name: string; record: string; packages: string[]; hosts?: string[]; pricing_url?: string; note?: string; cost?: string; usage?: Usage[]; wrap?: { as: string; package: string; tested: string } }
 const root = path.resolve(import.meta.dirname, "..");
 const guide = path.join(root, "guide");
 const SERVICE_LIST = JSON.parse(readFileSync(path.join(guide, "services.json"), "utf8")) as { services: Service[]; frameworks: { package: string; tested?: string[] }[] };
@@ -29,6 +29,7 @@ describe("the service list", () => {
       expect(Boolean(s.cost), `${s.id} says where its amount comes from exactly when it is recorded as cost`).toBe(s.record === "cost");
       if (s.pricing_url) expect(new URL(s.pricing_url).protocol).toBe("https:");
       else expect(s.note, `${s.id} says why it has no pricing page`).toBeTruthy();
+      for (const h of s.hosts ?? []) expect(h, s.id).toMatch(/^(\*[.-])?[a-z0-9-]+(\.[a-z0-9-]+)+(\/api)?$/);
       for (const u of s.usage ?? []) {
         expect(u.metric).toMatch(METRIC_PATTERN);
         expect(u.per).toMatch(DECIMAL_PATTERN);
@@ -169,6 +170,24 @@ describe("the checking script", () => {
     expect(bare("clients:openai")).toMatchObject({ status: "fail" });
     expect(bare("clients:@openrouter/sdk")).toMatchObject({ status: "pass" });
     expect(check(["openai"], {}, "")("clients:deepseek")).toBeUndefined();
+  });
+
+  it("asks about services called by their address, without their package", () => {
+    const at = (url: string, services: Record<string, string> = {}, more = "") => (id: string) => check([], services, `${more} export const run = () => fetch("${url}", { method: "POST" });`)(`address:${id}`);
+    expect(at("https://api.tavily.com/search")("tavily")).toMatchObject({ status: "unknown", evidence: expect.stringContaining("lib/paid.ts") });
+    expect(at("https://us-central1-aiplatform.googleapis.com/v1/x")("google-vertex")).toMatchObject({ status: "unknown" });
+    expect(at("https://aws-us-east-1.turbopuffer.com/v2/x")("turbopuffer")).toMatchObject({ status: "unknown" });
+    expect(at("https://api.openai.com/v1/responses")("openai")).toMatchObject({ status: "unknown" });
+    // Links to a service's site, addresses that only look like it, and comments.
+    expect(at("https://openrouter.ai/docs")("openrouter")).toBeUndefined();
+    expect(at("https://docs.turbopuffer.com/x")("turbopuffer")).toBeUndefined();
+    expect(at("https://api.x.com/2/tweets")("xai")).toBeUndefined();
+    expect(at("https://api.openai.com.example.com/v1")("openai")).toBeUndefined();
+    expect(at("/api", {}, "/* https://api.tavily.com/search */")("tavily")).toBeUndefined();
+    // Recorded by hand, wrapped, or reviewed.
+    expect(at("https://api.tavily.com/search", {}, `atomicunit.recordUsage({ provider: "tavily", modelId: "m", usage: [] });`)("tavily")).toBeUndefined();
+    expect(at("https://api.openai.com/v1", {}, `atomicunit.wrapOpenAI(new OpenAI());`)("openai")).toBeUndefined();
+    expect(at("https://api.tavily.com/search", { tavily: "free plan" })("tavily")).toBeUndefined();
   });
 
   it("checks that the AI SDK's providers are wrapped, and models named as text", () => {

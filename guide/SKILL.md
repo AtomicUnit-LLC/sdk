@@ -69,6 +69,7 @@ Find, without opening `.env` files:
 - the framework, Node version, package manager, tests and hosting;
 - where provider clients are created (`new Anthropic(`, `new OpenAI(`, the packages under "Measured with `wrap`" in `references/services.md`, models of the Vercel AI SDK, package `ai`, of LangChain, `new ChatOpenAI(` and `new ChatAnthropic(`, and `query` of `@anthropic-ai/claude-agent-sdk`), and any wrapper or test double around them;
 - other paid services: search, email, SMS, storage, scraping, vector databases, hosting. Look each one up in `references/services.md`;
+- the same services called without a package, with `fetch` or another HTTP client: search the code for the `hosts` in `services.json`. The SDK can't measure those by itself, so record them by hand;
 - cron jobs, queues and workers;
 - any existing use of `@atomicunit/sdk`. If there is some, this isn't a new integration.
 

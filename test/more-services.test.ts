@@ -501,7 +501,12 @@ describe("x", () => {
     await h.client.v2.followers("7");
     answer({ json: { meta: { result_count: 0 } } });
     await h.client.v2.search(SECRET);
-    expect(await recorded(h)).toEqual([row({ posts_read: 3, users_read: 1 }), row({ posts_read: 1 }), row({ follows_read: 2 })]);
+    // Media that came with a post is charged too, each once a day.
+    answer({ json: { data: [post("5")], includes: { media: [{ media_key: "3_1", type: "photo" }, { media_key: "3_2", type: "photo" }] }, meta: { result_count: 1 } } });
+    await h.client.v2.search(SECRET);
+    answer({ json: { data: [post("6")], includes: { media: [{ media_key: "3_2", type: "photo" }] }, meta: { result_count: 1 } } });
+    await h.client.v2.search(SECRET);
+    expect(await recorded(h)).toEqual([row({ posts_read: 3, users_read: 1 }), row({ posts_read: 1 }), row({ follows_read: 2 }), row({ posts_read: 1, media_read: 2 }), row({ posts_read: 1 })]);
   });
 
   it("tells posts with a link from those without, and shows other actions as gaps", async () => {

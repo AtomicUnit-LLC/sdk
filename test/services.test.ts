@@ -53,6 +53,16 @@ describe("google", () => {
     expect(await recorded(h)).toEqual([{ provider: "google", model: "gemini-3-pro", status: "complete", input_uncached_tokens: 10, output_tokens: 10, output_image_tokens: 1290, search_queries: 2 }]);
   });
 
+  it("counts searches as Google charges them: different ones, and one for a prompt with an older model", async () => {
+    const searched = (modelVersion: string) => ({ json: body({ modelVersion, candidates: [{ content: { role: "model", parts: [{ text: "x" }] }, finishReason: "STOP", groundingMetadata: { webSearchQueries: [SECRET, "b", SECRET, "", " "] } }] }) });
+    const h = wrapped("google");
+    for (const model of ["gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
+      answer(searched(model));
+      await h.client.models.generateContent({ model, contents: SECRET });
+    }
+    expect(await recorded(h)).toMatchObject([{ model: "gemini-3.5-flash-lite", search_queries: 2 }, { model: "gemini-2.5-flash", search_queries: 1 }]);
+  });
+
   it("calls Vertex AI by its own name and drops the project from the model", async () => {
     answer({ json: body({ modelVersion: undefined }) });
     const h = harness();
